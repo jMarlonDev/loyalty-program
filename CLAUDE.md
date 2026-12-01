@@ -30,7 +30,8 @@ Negocio: `restaurants`, `locations` (sucursales), `loyalty_programs`. Personal: 
 8. Tiempo real: WebSocket tras el commit; el saldo canónico está en la BD.
 
 ## Comandos
-- `npm run dev` (Vite en 192.168.33.9:3000; pendiente `0.0.0.0` + `PUBLIC_URL`, D-08)
+- `npm run dev` (Vite en 0.0.0.0:3000; `PUBLIC_URL` gana sobre `APP_ORIGIN` para los QR) · `npm run dev:https` + `npm run dev:certs` (mkcert, D-08)
+- `npm run seed` (seed local idempotente, `scripts/seed-local.ts`; credenciales en README)
 - `npm run check` (lint + tipos + unit) · `npm run test:db -- --sequence.shuffle` (PostgreSQL temporal en Docker)
 - `npm run build` · `npm run generate` (Drizzle) · `npm run db:check` · `npm run test:browser:production`
 - No usar `drizzle push`, no apuntar los tests al `.env` real y no migrar remoto sin autorización.
@@ -47,6 +48,7 @@ Remoto SSH `git@github.com:jMarlonDev/loyalty-program.git`. `main` ← `develop`
 - **AUTH-LOCAL** (`feat/auth-local`): 552 tests DB, 246 UI/servidor y 261 unit.
 - **BRANCH** (`feat/sucursales-invitaciones`): 578 tests DB, 256 UI/servidor y 271 unit.
 - **SELLOS** (`feat/sellos-cooldown`): 592 tests DB, 263 UI/servidor y 271 unit.
+- **LOGIN-QR-MOVIL** (`fix/login-qr-movil`): origen LAN/túnel en dev, errores de login y redirección por rol; seed local; celular y código manual en join-staff; «Sucursal principal» al crear el negocio; QR de inscripción imprimible; `parseCardScan` acepta tokens c1 de 50 chars con cualquier host; móvil (44 px, inputs, escáner con HTTPS/reintento). 595 tests DB y 270 UI/servidor y 271 unit backend.
 - **Fase 1 (lógica)** pendiente: sucursales/empleados/invitaciones renovables, cooldown 4 h, ticket opcional, reset a 0 + premios múltiples, tests de integración por regla.
 - **Fase 2 (QR/tiempo real)** pendiente: HMAC rotativo, QR de premio en la app, WS.
 - **Fase 3 (UI mobile-first)** pendiente: solo con la fase 1 en verde. PWA, botón dev «Agregar sello».

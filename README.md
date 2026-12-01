@@ -26,36 +26,35 @@ npm run env:check
 npm run dev
 ```
 
-Abrir el mismo origen configurado en `APP_ORIGIN`; actualmente `http://192.168.33.9:3000` para pruebas LAN. Copiar `.env.example` a `.env` **solo si no existe** y completar las variables. Para uso exclusivo en este computador puedes configurar `APP_ORIGIN=http://localhost:3000` y ejecutar `npm run dev -- --host localhost`. El `.env` anterior de backend se conserva como fallback; variables del host prevalecen. La portada y la demostración son accesibles sin configuración externa; las operaciones reales requieren PostgreSQL migrado y Auth configurado.
+Copia `.env.example` a `.env` **solo si no existe** y completa al menos `DATABASE_URL`, `CARD_TOKEN_ENCRYPTION_KEY` (64 hex), `AUTH_PROVIDER=local` y `APP_ORIGIN`/`PUBLIC_URL`. Luego:
 
-Si no puedes crear cuentas o ver tarjetas, sigue [la configuración paso a paso de Supabase y Google](docs/supabase-setup.md): entorno, URLs de retorno, Email/SMTP, Google Cloud, migraciones y recorrido de inscripción. Google utiliza Supabase Auth; no necesita un segundo sistema de sesiones. Crear una cuenta no crea tarjetas hasta inscribirse en un programa.
+```sh
+npm run migrate   # aplica las migraciones a la BD de DATABASE_URL
+npm run seed      # datos de prueba; idempotente, se niega con NODE_ENV=production
+npm run dev       # Vite en 0.0.0.0:3000
+```
+
+### Credenciales de prueba (`npm run seed`)
+
+| Rol | Correo | Contraseña | Celular | Sucursal |
+|---|---|---|---|---|
+| admin (dueño de «Demo Café») | admin@demo.local | Admin123! | +573001000000 | todas |
+| empleado | empleado.centro@demo.local | Empleado123! | +573001000001 | Sucursal Centro |
+| empleado | empleado.norte@demo.local | Empleado123! | +573001000002 | Sucursal Norte |
+| cliente nuevo (0 sellos) | — | — | +573001110001 | — |
+| cliente con 3 sellos | — | — | +573001110002 | — |
+| cliente con premio pendiente | — | — | +573001110003 | — |
+
+Los clientes no tienen contraseña: su sesión es la cookie del dispositivo. Un número sembrado ya tiene tarjeta activa (409 al reinscribirlo), así que para probar desde un celular inscribe un número nuevo en `/join/<código>` o usa la transferencia por QR. El seed imprime la ruta `/join/<código>` al terminar.
 
 ## Probar desde computador y celular en la misma red
 
-El script actual escucha en `192.168.33.9:3000` y usa `--strictPort` para evitar
-que Vite cambie silenciosamente de puerto. Configura en `.env`:
+`npm run dev` escucha en `0.0.0.0:3000` (`--strictPort`). La cámara del celular exige HTTPS, así que hay dos caminos:
 
-```dotenv
-APP_ORIGIN=http://192.168.33.9:3000
-```
+- **mkcert:** `npm run dev:certs` (genera `.cache/certs/dev.pem` y `dev-key.pem` para localhost y la IP LAN), pon en `.env` `PUBLIC_URL=https://<IP-LAN>:3000` y `APP_ORIGIN` igual, ejecuta `npm run dev:https` e instala en el celular la CA de `$(mkcert -CAROOT)/rootCA.pem` (en iOS además actívala en Ajustes › General › Información › Ajustes de confianza de certificados).
+- **Túnel:** `npm run dev` y, en otra terminal, `cloudflared tunnel --url http://localhost:3000`; copia la URL `https://….trycloudflare.com` a `PUBLIC_URL` y `APP_ORIGIN` y reinicia `npm run dev`. La URL cambia en cada arranque.
 
-Detén Vite con Ctrl+C y ejecuta de nuevo `npm run dev`. Abre
-`http://192.168.33.9:3000` **en ambos dispositivos**, conectados a la misma red.
-Cambiar solo `--host` o recargar la página no actualiza el origen de sesión.
-`localhost` y la IP son orígenes diferentes; inicia sesión de nuevo en la IP.
-Si cambia la IP del computador, actualiza `APP_ORIGIN` y `--host` juntos.
-
-HTTP en IPv4 privada solo se admite con `NODE_ENV=development`, establecido
-por Vite al ejecutar `dev`. `npm run env:check` comprueba desarrollo por defecto;
-`--public` comprueba producción. No configures `NODE_ENV=development` en hosting.
-Las cookies conservan HttpOnly/SameSite y las peticiones deben coincidir con el
-origen exacto. En HTTP LAN puedes acceder, ver tarjetas y registrar sellos
-pegando el código/enlace. La cámara dentro de la web necesita HTTPS con un
-certificado confiable; no se habilita mediante `--host`.
-
-Para confirmación de correo, recuperación o Google añade también
-`http://192.168.33.9:3000/api/session/callback` a las Redirect URLs de Supabase;
-consulta [la guía](docs/supabase-setup.md#pruebas-en-la-misma-red-wifi).
+El esquema de `PUBLIC_URL` debe coincidir con el que usas para entrar: si es https y entras por http, las cookies Secure no se guardan. En desarrollo el login también acepta el origen del Host de la petición (la IP LAN); en producción solo `APP_ORIGIN`/`PUBLIC_URL`. Sin HTTPS, el escáner muestra un aviso y permite pegar el código a mano. No configures `NODE_ENV=development` en hosting.
 
 ## Vistas y cuentas por rol
 
@@ -63,7 +62,7 @@ El acceso normal `/app` muestra la vista según las pertenencias verificadas: ad
 
 Para crear un negocio nuevo usa **Crear mi programa**; el recorrido explícito conserva `/app?onboarding=business`. Los clientes se registran desde el QR/enlace del programa. El personal se registra y acepta la invitación con el mismo correo verificado. Los roles de personal se asignan por invitación, no por elección libre al registrarse.
 
-Para preparar tres cuentas reales y un negocio de prueba: [guía de cuentas](docs/testing-accounts.md). `npm run accounts:seed` requiere `SUPABASE_SERVICE_ROLE_KEY` local y las migraciones aplicadas; guarda las credenciales en `.cache/test-accounts.json`, excluido de Git. No cambia usuarios existentes ni aplica migraciones.
+Los datos de prueba locales salen de `npm run seed` (ver arriba). `npm run accounts:seed` es el seed heredado de Supabase y no sirve con `AUTH_PROVIDER=local`.
 
 ## Móvil, QR y continuidad de sesión
 
