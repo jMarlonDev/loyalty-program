@@ -6,7 +6,9 @@ export function PublicShareQr({
   path,
   title,
   description,
+  printName,
 }: {
+  printName?: string;
   path: string;
   title?: string;
   description?: string;
@@ -27,7 +29,16 @@ export function PublicShareQr({
             : 'Este enlace es de prueba y solo funciona en este computador. Para compartirlo con celulares, la aplicación necesita una dirección pública HTTPS.'}
         </p>
       )}
+      {typeof window !== 'undefined' &&
+        config.origin !== window.location.origin && (
+          <p className="notice" role="status">
+            Este QR apunta a {config.origin}, distinto de la dirección con la
+            que abriste la app ({window.location.origin}). Verifica que los
+            celulares de tus clientes puedan abrir esa dirección.
+          </p>
+        )}
       <ShareQr
+        printName={printName}
         value={`${config.origin}${path}`}
         title={title}
         description={description}

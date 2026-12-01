@@ -8,6 +8,7 @@ import { Input } from '../components/ui/input';
 import { useAction } from '../lib/api';
 import {
   clearPendingScan,
+  inferScanPurpose,
   parseCardScan,
   type ScanPurpose,
 } from '../lib/card-qr';
@@ -33,7 +34,16 @@ function friendlyError(error: unknown): Error | null {
       message ||
         'Este QR ya venció. Pide al cliente que abra su tarjeta para mostrar el QR actual.',
     );
-  if (code === 'STAMP_COOLDOWN') return new Error(message);
+  if (code === 'STAMP_COOLDOWN')
+    return new Error(
+      message ||
+        'Este cliente ya recibió un sello hace poco en esta sucursal. Intenta de nuevo más tarde.',
+    );
+  if (code === 'FORBIDDEN' || (error as { status?: number }).status === 403)
+    return new Error(
+      message ||
+        'No tienes una sucursal asignada. Pide al dueño que te vincule a una sucursal.',
+    );
   if (code === 'REWARD_ALREADY_REDEEMED' || /ya fue usado/i.test(message))
     return new Error('Este premio ya fue usado.');
   return error instanceof Error ? error : new Error('No pudimos completar.');
@@ -84,12 +94,13 @@ export function OperationsPanel({
 
   async function lookupValue(value: string, kind: ScanPurpose = purpose) {
     if (scanAction.isPending || purchaseAction.isPending) return;
+    const inferred = inferScanPurpose(value, window.location.origin);
     const parsed = parseCardScan(
       value,
       window.location.origin,
       restaurantId,
       appOrigin.origin,
-      kind,
+      inferred ?? kind,
     );
     setScanError(null);
     setOpError(null);
@@ -294,9 +305,19 @@ export function OperationsPanel({
             <Input
               id={id}
               value={token}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={(event) => {
+                setToken(event.target.value);
+                const inferred = inferScanPurpose(
+                  event.target.value,
+                  window.location.origin,
+                );
+                if (inferred) setPurpose(inferred);
+              }}
               placeholder="Código del QR"
               autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
               disabled={scanAction.isPending}
               required
               maxLength={2048}

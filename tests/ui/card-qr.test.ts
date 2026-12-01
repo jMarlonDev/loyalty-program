@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cardScanUrl,
   clearPendingScan,
+  inferScanPurpose,
   parseCardScan,
   readPendingScan,
   savePendingScan,
@@ -17,6 +18,42 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.useRealTimers();
 });
+describe('QR de tarjeta c1 y origen distinto', () => {
+  const c1 = `c1${'A'.repeat(48)}`;
+  it('acepta el token c1 de 50 chars aunque el host del QR difiera', () => {
+    const url = cardScanUrl('https://tunel.trycloudflare.com', {
+      token: c1,
+      restaurantId: scan.restaurantId,
+    });
+    expect(parseCardScan(url, 'http://192.168.33.9:3000')).toEqual({
+      token: c1,
+      restaurantId: scan.restaurantId,
+      purpose: 'card',
+    });
+    expect(parseCardScan(c1, origin, scan.restaurantId)?.token).toBe(c1);
+  });
+  it('rechaza rutas ajenas, tokens mal formados y protocolos raros', () => {
+    const frag = `#token=${c1}&restaurant=${scan.restaurantId}`;
+    expect(parseCardScan(`https://x.example/otra${frag}`, origin)).toBeNull();
+    expect(parseCardScan(`javascript:alert(1)${frag}`, origin)).toBeNull();
+    expect(
+      parseCardScan(
+        `https://x.example/scan#token=c1corto&restaurant=${scan.restaurantId}`,
+        origin,
+      ),
+    ).toBeNull();
+  });
+  it('infiere el tipo desde token o enlace', () => {
+    expect(inferScanPurpose(c1, origin)).toBe('card');
+    expect(
+      inferScanPurpose(
+        cardScanUrl(origin, { ...scan, purpose: 'reward' }),
+        origin,
+      ),
+    ).toBe('reward');
+    expect(inferScanPurpose('nada', origin)).toBeNull();
+  });
+});
 describe('QR privado móvil', () => {
   it('el token queda solo en fragmento, fuera de URL enviada al servidor', () => {
     const url = new URL(cardScanUrl(origin, scan));
@@ -28,7 +65,7 @@ describe('QR privado móvil', () => {
   it('acepta token anterior y rechaza origen ajeno, usuario embebido y duplicados', () => {
     expect(parseCardScan(scan.token, origin, scan.restaurantId)).toEqual(scan);
     expect(
-      parseCardScan(cardScanUrl('https://evil.example', scan), origin),
+      parseCardScan('https://evil.example/otra#token=' + scan.token, origin),
     ).toBeNull();
     expect(
       parseCardScan(
@@ -57,7 +94,7 @@ describe('QR privado móvil', () => {
     expect(readPendingScan()).toBeNull();
     expect(sessionStorage.length).toBe(0);
   });
-  it('acepta únicamente el origen canónico adicional y nunca otros dominios', () => {
+  it('acepta el origen canónico y otros hosts, validando ruta y token', () => {
     expect(
       parseCardScan(
         cardScanUrl(origin, scan),
@@ -73,7 +110,7 @@ describe('QR privado móvil', () => {
         scan.restaurantId,
         origin,
       ),
-    ).toBeNull();
+    ).toEqual(scan); // el host ya no se valida; sí la ruta y el token
   });
   it('limpia datos al resolver o cerrar sesión y resiste almacenamiento inaccesible', () => {
     savePendingScan(scan);

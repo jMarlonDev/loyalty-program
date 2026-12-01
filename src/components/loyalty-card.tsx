@@ -128,7 +128,9 @@ export function ShareQr({
   title = 'Comparte tu programa',
   description = 'Tus clientes escanean el QR y se inscriben desde su celular.',
   size = 160,
+  printName,
 }: {
+  printName?: string;
   size?: number;
   value: string;
   title?: string;
@@ -159,6 +161,52 @@ export function ShareQr({
     link.click();
     URL.revokeObjectURL(url);
   };
+  const downloadPng = () => {
+    const svg = container.current?.querySelector('svg');
+    if (!svg) return;
+    const url = URL.createObjectURL(
+      new Blob([new XMLSerializer().serializeToString(svg)], {
+        type: 'image/svg+xml;charset=utf-8',
+      }),
+    );
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1024;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, 1024, 1024);
+        context.drawImage(image, 0, 0, 1024, 1024);
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = 'qr-inscripcion.png';
+        link.click();
+      }
+      URL.revokeObjectURL(url);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setError(new Error('No pudimos generar el PNG. Prueba con el SVG.'));
+    };
+    image.src = url;
+  };
+  const print = () => {
+    const svg = container.current?.querySelector('svg');
+    const win = window.open('', '_blank');
+    if (!svg || !win) {
+      setError(new Error('Tu navegador bloqueó la ventana de impresión.'));
+      return;
+    }
+    const esc = (text: string) =>
+      text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    win.document.write(
+      `<!doctype html><title>${esc(printName ?? 'QR')}</title><style>body{font-family:system-ui,sans-serif;text-align:center;margin:3rem}svg{width:70vmin;height:70vmin}h1{font-size:2.2rem}p{font-size:1.4rem}</style><h1>${esc(printName ?? '')}</h1>${new XMLSerializer().serializeToString(svg)}<p>Escanea para obtener tu tarjeta de sellos</p>`,
+    );
+    win.document.close();
+    win.focus();
+    win.print();
+  };
   return (
     <section className="share-qr">
       <div ref={container} className="share-qr-image">
@@ -185,6 +233,16 @@ export function ShareQr({
             <QrCode size={17} />
             Descargar QR
           </Button>
+          {printName && (
+            <>
+              <Button variant="secondary" onClick={downloadPng}>
+                Descargar PNG
+              </Button>
+              <Button variant="secondary" onClick={print}>
+                Imprimir
+              </Button>
+            </>
+          )}
         </div>
         <span role="status">{message}</span>
         <ErrorNotice error={error} />

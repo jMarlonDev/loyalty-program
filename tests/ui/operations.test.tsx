@@ -92,6 +92,24 @@ beforeEach(() => {
     whatsapp_url: 'https://wa.me/573001234567',
   };
 });
+describe('entrada manual', () => {
+  it('desactiva autocorrección e infiere tarjeta c1 pegada a mano', async () => {
+    const c1 = `c1${'B'.repeat(48)}`;
+    render(<OperationsPanel restaurantId={restaurantId} />);
+    const input = screen.getByLabelText(/Código o enlace/);
+    expect(input).toHaveAttribute('autocapitalize', 'off');
+    expect(input).toHaveAttribute('spellcheck', 'false');
+    fireEvent.change(input, { target: { value: c1 } });
+    expect(screen.getByLabelText('Tipo de código')).toHaveValue('card');
+    fireEvent.click(screen.getByRole('button', { name: /Abrir tarjeta/ }));
+    await waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith({
+        path: '/operator/scans',
+        body: { restaurant_id: restaurantId, token: c1, purpose: 'card' },
+      }),
+    );
+  });
+});
 describe('operación autorizada por el servidor', () => {
   it('abre el código escaneado sin sumar sellos ni pedir sucursal', async () => {
     render(
