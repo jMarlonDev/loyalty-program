@@ -125,6 +125,14 @@ describe('STAFF-001 PostgreSQL transactions and permissions', () => {
       name: 'New own business',
     });
     expect(result.data).toMatchObject({ name: 'New own business' });
+    expect(
+      (
+        await database.pool.query(
+          'SELECT name FROM locations WHERE restaurant_id=$1',
+          [(result.data as { id: string }).id],
+        )
+      ).rows,
+    ).toEqual([{ name: 'Sucursal principal' }]);
     await expect(
       execute(
         f.employee,

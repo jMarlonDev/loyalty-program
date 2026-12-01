@@ -229,6 +229,12 @@ export class PgStaffRepository implements StaffRepository {
             now,
           ],
         );
+        // Sucursal inicial: el negocio nace operable.
+        await client.query(
+          `INSERT INTO locations(id,restaurant_id,name,address,physical_point,city,department,status,created_at,updated_at)
+          VALUES($1,$2,'Sucursal principal','Por definir',NULL,'Por definir','Por definir','active',$3,$3)`,
+          [randomUUID(), id, now],
+        );
         return result.rows[0] as Row;
       }
       case 'restaurant.update':
