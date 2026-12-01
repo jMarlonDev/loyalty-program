@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -7,16 +9,39 @@ import { defineConfig, loadEnv } from 'vite';
 
 // D-08: el host de PUBLIC_URL (túnel o IP con mkcert) debe estar permitido en dev.
 const env = loadEnv('development', process.cwd(), '');
-const publicHost = (() => {
+const publicUrl = (() => {
   try {
-    return new URL(env.PUBLIC_URL ?? '').hostname;
+    return new URL(env.PUBLIC_URL ?? '');
   } catch {
     return undefined;
   }
 })();
+const publicHost = publicUrl?.hostname;
+
+// HTTPS en dev (npm run dev:https): certificados de mkcert si existen.
+// Rutas por DEV_HTTPS_CERT / DEV_HTTPS_KEY o .cache/certs/dev.pem y dev-key.pem.
+const certPath = resolve(env.DEV_HTTPS_CERT || '.cache/certs/dev.pem');
+const keyPath = resolve(env.DEV_HTTPS_KEY || '.cache/certs/dev-key.pem');
+const https =
+  process.env.DEV_HTTPS === '1' && existsSync(certPath) && existsSync(keyPath)
+    ? { cert: readFileSync(certPath), key: readFileSync(keyPath) }
+    : undefined;
+
+// Túnel (cloudflared): HMR por el puerto 443 cuando PUBLIC_URL es https y no es la LAN.
+const viaTunnel =
+  publicUrl?.protocol === 'https:' &&
+  /\.trycloudflare\.com$/.test(publicHost ?? '');
+
+const server = {
+  ...(publicHost
+    ? { allowedHosts: [publicHost, '.trycloudflare.com'] }
+    : { allowedHosts: ['.trycloudflare.com'] }),
+  ...(https ? { https } : {}),
+  ...(viaTunnel ? { hmr: { clientPort: 443 } } : {}),
+};
 
 export default defineConfig({
-  server: publicHost ? { allowedHosts: [publicHost] } : {},
+  server,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     tailwindcss(),

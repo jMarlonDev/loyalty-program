@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "dev:https": "DEV_HTTPS=1 vite --host 0.0.0.0 --port 3000 --strictPort",
+    "dev:certs": "mkdir -p .cache/certs && mkcert -install && mkcert -cert-file .cache/certs/dev.pem -key-file .cache/certs/dev-key.pem localhost 127.0.0.1 $(hostname -I | cut -d' ' -f1)",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "typecheck": "npm run routes:generate && tsc --noEmit && npm run typecheck --workspace backend",
