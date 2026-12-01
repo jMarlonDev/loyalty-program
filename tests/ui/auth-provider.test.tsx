@@ -124,7 +124,7 @@ it('SESSION-003 fallo de red al cerrar sesión no finge que las cookies se elimi
   await waitFor(() => expect(result.current.user).toEqual(user));
   fetch.mockRejectedValueOnce(new TypeError('offline'));
   await act(async () => {
-    await expect(result.current.logout()).rejects.toThrow('offline');
+    await expect(result.current.logout()).rejects.toThrow('Sin conexión');
   });
   expect(result.current.user).toEqual(user);
 });

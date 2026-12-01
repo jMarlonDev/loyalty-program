@@ -4,9 +4,23 @@ import { AccountSession } from '../components/account-session';
 import { Brand, ErrorNotice, Field, Loading } from '../components/common';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { useAuth } from '../lib/auth';
+import { authFetch, useAuth } from '../lib/auth';
 import { useAuthProvider } from '../lib/auth-provider-kind';
 import { safeReturnTo } from './forms';
+// Empleado sin destino explícito → /scan; admin/dueño → /app.
+async function loginDestination(next: string, fixed: boolean) {
+  if (fixed || next !== '/app') return next;
+  try {
+    const response = await authFetch('/api/v1/restaurants');
+    if (!response.ok) return next;
+    const body = await response.json();
+    const items: { actor_role?: string }[] = body?.data ?? body ?? [];
+    const first = Array.isArray(items) ? items[0] : undefined;
+    return first?.actor_role === 'employee' ? '/scan' : next;
+  } catch {
+    return next;
+  }
+}
 export function AuthPage() {
   const auth = useAuth();
   const local = useAuthProvider() === 'local';
@@ -76,7 +90,7 @@ export function AuthPage() {
         else window.location.assign(destination);
       } else {
         await auth.login(email, password);
-        window.location.assign(next);
+        window.location.assign(await loginDestination(next, fixedDestination));
       }
     } catch (e) {
       setError(e);

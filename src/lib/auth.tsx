@@ -66,13 +66,47 @@ async function sessionAction(
   action: string,
   fields: Record<string, string> = {},
 ): Promise<SessionResult> {
-  const response = await sessionRequest(action, fields);
-  const payload = await response.json();
-  if (!response.ok)
+  let response: Response;
+  try {
+    response = await sessionRequest(action, fields);
+  } catch {
+    throw new SessionActionError(
+      0,
+      'Sin conexión con el servidor. Revisa tu red e inténtalo de nuevo.',
+    );
+  }
+  let payload: {
+    data?: SessionResult;
+    error?: { message?: string };
+  } | null = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok) {
+    const fallback =
+      response.status === 401
+        ? 'Correo o contraseña incorrectos.'
+        : response.status === 429
+          ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+          : response.status >= 500
+            ? 'El servidor no está disponible. Inténtalo de nuevo en unos minutos.'
+            : 'No se pudo completar el acceso.';
     throw new SessionActionError(
       response.status,
-      payload.error?.message ?? 'No se pudo completar el acceso.',
+      (response.status === 401 ||
+      response.status === 429 ||
+      response.status >= 500
+        ? undefined
+        : payload?.error?.message) ?? fallback,
       response.headers.get('X-Session-Cleared') === '1',
+    );
+  }
+  if (!payload?.data)
+    throw new SessionActionError(
+      response.status,
+      'Respuesta inesperada del servidor.',
     );
   return payload.data;
 }
@@ -180,9 +214,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             endSession();
             return;
           }
-          const result = await response.json();
+          const result = await response.json().catch(() => ({}));
           if (!current()) return;
-          if (!response.ok)
+          if (!response.ok || !result.data)
             throw new Error(
               result.error?.message ?? 'No se pudo consultar tu sesión.',
             );
