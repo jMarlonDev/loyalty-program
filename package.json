@@ -25,7 +25,8 @@
     "env:check": "node --import tsx scripts/env-check.ts",
     "test:browser:production": "node backend/scripts/test-db.mjs --browser --production",
     "routes:generate": "node scripts/generate-routes.mjs",
-    "accounts:seed": "node --import tsx scripts/seed-test-accounts.ts"
+    "accounts:seed": "node --import tsx scripts/seed-test-accounts.ts",
+    "seed": "node --env-file-if-exists=.env --import tsx scripts/seed-local.ts"
   },
   "description": "Sistema de fidelización para restaurantes basado en tarjetas digitales y sellos.",
   "engines": {

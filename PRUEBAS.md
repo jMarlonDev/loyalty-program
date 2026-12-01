@@ -1,6 +1,21 @@
 # Pruebas manuales
 
-Guía para probar con dos dispositivos: un **celular como cliente** y una **PC u otro celular como admin/empleado**. Se irá ampliando por funcionalidad. Las credenciales completas de admin y empleados y el seed de datos llegarán con la Fase 1 (login local, D-07). Mientras tanto se usa la cuenta de dueño que ya tengas configurada.
+Guía para probar con dos dispositivos: un **celular como cliente** y una **PC u otro celular como admin/empleado**. Se irá ampliando por funcionalidad. Los datos de prueba se crean con el seed local (ver abajo).
+
+## Datos de prueba (seed local)
+
+`npm run seed` lee `DATABASE_URL` y `CARD_TOKEN_ENCRYPTION_KEY` del `.env` (migraciones aplicadas con `npm run migrate`). Es idempotente (puedes repetirlo sin duplicar) y se niega a correr con `NODE_ENV=production`. Solo para desarrollo: las contraseñas son conocidas.
+
+| rol | nombre | correo | contraseña | celular | sucursal |
+|---|---|---|---|---|---|
+| admin | Admin Demo | admin@demo.local | Admin123! | +573001000000 | todas |
+| empleado | Empleado Centro | empleado.centro@demo.local | Empleado123! | +573001000001 | Sucursal Centro |
+| empleado | Empleado Norte | empleado.norte@demo.local | Empleado123! | +573001000002 | Sucursal Norte |
+| cliente | nueva (0 sellos) | - | - | +573001110001 | - |
+| cliente | 3 sellos | - | - | +573001110002 | - |
+| cliente | premio pendiente | - | - | +573001110003 | - |
+
+Restaurante «Demo Café», programa de 5 sellos (premio «Café gratis»). Los clientes se inscriben en `/join/<código>` (el seed imprime el código). Los sellos del seed se fechan un día atrás para que la espera de 4 h no estorbe.
 
 ## Preparación
 
