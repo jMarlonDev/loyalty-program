@@ -281,6 +281,11 @@ export function OperationsPanel({
       {cameraOpen && (
         <QrCamera
           onClose={() => setCameraOpen(false)}
+          onManual={() =>
+            document
+              .querySelector<HTMLInputElement>('[data-manual-code]')
+              ?.focus()
+          }
           onRead={(value) => {
             setCameraOpen(false);
             void lookupValue(value);
@@ -314,6 +319,8 @@ export function OperationsPanel({
                 if (inferred) setPurpose(inferred);
               }}
               placeholder="Código del QR"
+              data-manual-code
+              inputMode="text"
               autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"

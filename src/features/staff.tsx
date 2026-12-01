@@ -131,6 +131,9 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
             <Input
               id={id}
               type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -147,7 +150,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
               placeholder="+50370001111"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              autoComplete="off"
+              autoComplete="tel"
             />
           )}
         </Field>

@@ -224,6 +224,9 @@ export function JoinStaffPage() {
                     <Input
                       id={id}
                       type="email"
+                      inputMode="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       required

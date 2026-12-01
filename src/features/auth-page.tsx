@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { authFetch, useAuth } from '../lib/auth';
 import { useAuthProvider } from '../lib/auth-provider-kind';
 import { safeReturnTo } from './forms';
+
 // Empleado sin destino explícito → /scan; admin/dueño → /app.
 async function loginDestination(next: string, fixed: boolean) {
   if (fixed || next !== '/app') return next;
@@ -245,7 +246,10 @@ export function AuthPage() {
                       <Input
                         id={id}
                         type="email"
-                        autoComplete="email"
+                        inputMode="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        autoComplete={mode === 'login' ? 'username' : 'email'}
                         placeholder="tu@correo.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
