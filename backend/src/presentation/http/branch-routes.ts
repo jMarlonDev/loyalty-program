@@ -87,7 +87,13 @@ export function createBranchRoutes({
     mutationOrigin(context);
     const actor = await account(context);
     const body = await json(context.req.raw);
-    requireOnly(body, ['email', 'full_name', 'location_ids', 'password']);
+    requireOnly(body, [
+      'email',
+      'full_name',
+      'phone',
+      'location_ids',
+      'password',
+    ]);
     return context.json(
       {
         data: await repository.createEmployee(
@@ -196,12 +202,13 @@ export function createBranchRoutes({
     mutationOrigin(context);
     const actor = await account(context);
     const body = await json(context.req.raw);
-    requireOnly(body, ['token']);
+    requireOnly(body, ['token', 'phone']);
     return context.json(
       {
         data: await repository.acceptInvitation(
           actor.id,
           requireToken(body.token),
+          body.phone,
         ),
       },
       201,

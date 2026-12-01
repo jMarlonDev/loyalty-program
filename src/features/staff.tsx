@@ -57,6 +57,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
   const update = useAction();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [created, setCreated] = useState<{
     email: string;
@@ -77,6 +78,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
         body: {
           email: email.trim(),
           full_name: name.trim(),
+          ...(phone.trim() ? { phone: phone.trim() } : {}),
           location_ids: picked,
         },
       });
@@ -88,6 +90,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
       setCopied('');
       setEmail('');
       setName('');
+      setPhone('');
       setPicked([]);
     } catch {}
   }
@@ -131,6 +134,19 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
+              autoComplete="off"
+            />
+          )}
+        </Field>
+        <Field label="Celular (opcional)">
+          {(id) => (
+            <Input
+              id={id}
+              type="tel"
+              inputMode="tel"
+              placeholder="+50370001111"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
               autoComplete="off"
             />
           )}

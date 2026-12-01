@@ -111,3 +111,38 @@ describe('/join-staff', () => {
     await waitFor(() => expect(state.assign).toHaveBeenCalledWith('/app'));
   });
 });
+
+describe('/join-staff manual', () => {
+  it('extrae el token de un enlace completo', async () => {
+    const { extractToken } = await import('../../src/features/join-staff');
+    expect(extractToken('https://x.test/join-staff#token=abc123')).toBe(
+      'abc123',
+    );
+    expect(extractToken('  abc123 ')).toBe('abc123');
+  });
+
+  it('pide el código si no hay token y lo valida', async () => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, hash: '', assign: state.assign },
+    });
+    state.api.mockResolvedValue({
+      data: {
+        restaurant_name: 'Café',
+        location_name: 'Centro',
+        expires_at: '',
+      },
+    });
+    render(<JoinStaffPage />);
+    fireEvent.change(await screen.findByLabelText('Código de invitación'), {
+      target: { value: 'https://x.test/join-staff#token=zzz' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
+    await waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith(
+        '/staff-invitations/preview',
+        expect.objectContaining({ body: { token: 'zzz' } }),
+      ),
+    );
+  });
+});

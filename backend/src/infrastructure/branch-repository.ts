@@ -28,6 +28,19 @@ function text(value: unknown, field: string, max = 255, optional = false) {
   return value.trim();
 }
 
+/** Celular opcional en E.164 (+ y 8 a 15 dígitos). */
+export function optionalPhone(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  const phone = typeof value === 'string' ? value.replace(/[\s-]/g, '') : '';
+  if (!/^\+[1-9]\d{7,14}$/.test(phone))
+    throw new AppError(
+      400,
+      'INVALID_INPUT',
+      'Escribe el celular con código de país, por ejemplo +50370001111.',
+    );
+  return phone;
+}
+
 function uuidList(value: unknown): string[] {
   if (
     !Array.isArray(value) ||
@@ -306,6 +319,7 @@ export class PgBranchRepository {
     const email = normalizeEmail(body.email);
     const fullName = text(body.full_name, 'nombre') as string;
     const locationIds = uuidList(body.location_ids);
+    const phone = optionalPhone(body.phone);
     const provided =
       body.password === undefined ? undefined : validatePassword(body.password);
     const password = provided ?? temporaryPassword();
@@ -325,9 +339,9 @@ export class PgBranchRepository {
       if (!account) {
         account = { id: randomUUID() };
         await client.query(
-          `INSERT INTO users(id,full_name,email,password_hash,must_change_password,status,created_at,updated_at)
-           VALUES($1,$2,$3,$4,true,'active',$5,$5)`,
-          [account.id, fullName, email, hash, now],
+          `INSERT INTO users(id,full_name,email,phone,password_hash,must_change_password,status,created_at,updated_at)
+           VALUES($1,$2,$3,$4,$5,true,'active',$6,$6)`,
+          [account.id, fullName, email, phone, hash, now],
         );
       }
       if (account.id === userId)
@@ -668,7 +682,8 @@ export class PgBranchRepository {
   }
 
   /** Cuenta ya autenticada (registro o login) acepta y queda ligada a la sucursal. */
-  async acceptInvitation(userId: string, token: string) {
+  async acceptInvitation(userId: string, token: string, phoneInput?: unknown) {
+    const phone = optionalPhone(phoneInput);
     return withTransaction(this.pool, async (client) => {
       const row = (
         await client.query<{
@@ -706,6 +721,11 @@ export class PgBranchRepository {
           [userId, row.location_id],
         )
       ).rowCount;
+      if (phone)
+        await client.query(
+          'UPDATE users SET phone=$2,updated_at=$3 WHERE id=$1 AND phone IS NULL',
+          [userId, phone, this.now()],
+        );
       const employeeId = await this.link(client, userId, row.restaurant_id, [
         row.location_id,
       ]);

@@ -158,6 +158,18 @@ export function BranchesPanel({ restaurantId }: { restaurantId: string }) {
             title="QR de invitación"
             description="El empleado lo escanea con su celular y se une a la sucursal."
           />
+          <p>Código de invitación (para quien no pueda escanear):</p>
+          <code className="code-block">{shown.token}</code>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              try {
+                void navigator.clipboard.writeText(shown.token);
+              } catch {}
+            }}
+          >
+            Copiar código
+          </Button>
           <Button variant="secondary" onClick={() => setShown(null)}>
             Cerrar
           </Button>
