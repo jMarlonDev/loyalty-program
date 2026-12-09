@@ -29,23 +29,16 @@ npm run dev
 Copia `.env.example` a `.env` **solo si no existe** y completa al menos `DATABASE_URL`, `CARD_TOKEN_ENCRYPTION_KEY` (64 hex), `AUTH_PROVIDER=local` y `APP_ORIGIN`/`PUBLIC_URL`. Luego:
 
 ```sh
-npm run migrate   # aplica las migraciones a la BD de DATABASE_URL
-npm run seed      # datos de prueba; idempotente, se niega con NODE_ENV=production
-npm run dev       # Vite en 0.0.0.0:3000
+npm run migrate   # aplica las migraciones a la BD del .env raíz
+npm run local     # compila y sirve en la red local: úsalo para probar en el celular
+npm run dev       # solo para programar (recarga en caliente, sin empaquetar)
 ```
 
-### Credenciales de prueba (`npm run seed`)
+`npm run dev` envía cientos de archivos sin empaquetar: en un celular con 4G lenta el QR tardó 68 s y 12 MB, frente a 2,2 s y 196 KB con `npm run local`. Con la compilación hecha, `npm run local:start` la vuelve a servir sin recompilar.
 
-| Rol | Correo | Contraseña | Celular | Sucursal |
-|---|---|---|---|---|
-| admin (dueño de «Demo Café») | admin@demo.local | Admin123! | +573001000000 | todas |
-| empleado | empleado.centro@demo.local | Empleado123! | +573001000001 | Sucursal Centro |
-| empleado | empleado.norte@demo.local | Empleado123! | +573001000002 | Sucursal Norte |
-| cliente nuevo (0 sellos) | — | — | +573001110001 | — |
-| cliente con 3 sellos | — | — | +573001110002 | — |
-| cliente con premio pendiente | — | — | +573001110003 | — |
+### Cuentas de prueba
 
-Los clientes no tienen contraseña: su sesión es la cookie del dispositivo. Un número sembrado ya tiene tarjeta activa (409 al reinscribirlo), así que para probar desde un celular inscribe un número nuevo en `/join/<código>` o usa la transferencia por QR. El seed imprime la ruta `/join/<código>` al terminar.
+No hay credenciales predefinidas: la base empieza vacía y cada rol se crea desde la app. El recorrido completo está en [PRUEBAS.md](PRUEBAS.md). `npm run seed` sigue disponible para cargar datos de ejemplo e imprime sus accesos al terminar.
 
 ## Probar desde computador y celular en la misma red
 
@@ -68,7 +61,7 @@ Los datos de prueba locales salen de `npm run seed` (ver arriba). `npm run accou
 
 Los QR compartidos usan `APP_ORIGIN`. Con localhost aparece un aviso porque el enlace no funciona fuera del computador. Para abrirlo desde cualquier lugar necesitas desplegar el servidor con HTTPS: [pasos de publicación y configuración](docs/deployment.md#acceso-desde-celulares-fuera-de-la-red-local).
 
-El cliente abre su tarjeta directamente en `/cards?card=...`. El empleado puede escanear desde Operaciones o abrir el QR con la cámara del teléfono; `/scan` conserva la tarjeta durante el acceso y abre el formulario tras validar permisos. Confirmar una compra sigue siendo necesario para sumar un sello. La tarjeta abierta consulta sellos y premios cada diez segundos mientras está visible y permite actualización manual. La sesión se renueva automáticamente; los fallos temporales ofrecen reintento sin fingir cierre.
+El cliente abre su tarjeta directamente en `/cards?card=...`. El empleado puede escanear desde Operaciones o abrir el QR con la cámara del teléfono; `/scan` conserva la tarjeta durante el acceso. Escanear la tarjeta suma el sello sin confirmación; con varias sucursales se pregunta solo la primera vez. La tarjeta abierta consulta sellos y premios cada diez segundos mientras está visible y permite actualización manual. La sesión se renueva automáticamente; los fallos temporales ofrecen reintento sin fingir cierre.
 
 `npm run env:check -- --public` valida el origen para despliegue; no verifica conexión, DNS ni OAuth. La URL pública todavía no existe en este entorno.
 
