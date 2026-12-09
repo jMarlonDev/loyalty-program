@@ -18,6 +18,13 @@ export default defineConfig({
     ignoreHTTPSErrors: useHttps,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Cámara simulada: comprueba el permiso y el contexto seguro.
+    launchOptions: {
+      args: [
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+      ],
+    },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
