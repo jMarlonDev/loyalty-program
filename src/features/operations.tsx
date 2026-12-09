@@ -1,4 +1,4 @@
-import { Camera, Check, Gift, QrCode, RefreshCw, ScanLine } from 'lucide-react';
+import { Camera, Check, Gift, QrCode, ScanLine } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ErrorNotice, Field, PageTitle } from '../components/common';
 import { LoyaltyCard } from '../components/loyalty-card';
@@ -8,11 +8,46 @@ import { Input } from '../components/ui/input';
 import { useAction } from '../lib/api';
 import {
   clearPendingScan,
+  inferScanPurpose,
   parseCardScan,
   type ScanPurpose,
 } from '../lib/card-qr';
 import { useAppOrigin } from '../lib/public-config';
 import type { ScanResult } from '../lib/types';
+
+const lastLocationKey = 'loyalty:last-location';
+
+function readLastLocation() {
+  try {
+    return localStorage.getItem(lastLocationKey) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function friendlyError(error: unknown): Error | null {
+  if (!error) return null;
+  const code = (error as { code?: string }).code;
+  const message = error instanceof Error ? error.message : '';
+  if (code === 'CARD_QR_EXPIRED')
+    return new Error(
+      message ||
+        'Este QR ya venció. Pide al cliente que abra su tarjeta para mostrar el QR actual.',
+    );
+  if (code === 'STAMP_COOLDOWN')
+    return new Error(
+      message ||
+        'Este cliente ya recibió un sello hace poco en esta sucursal. Intenta de nuevo más tarde.',
+    );
+  if (code === 'FORBIDDEN' || (error as { status?: number }).status === 403)
+    return new Error(
+      message ||
+        'No tienes una sucursal asignada. Pide al dueño que te vincule a una sucursal.',
+    );
+  if (code === 'REWARD_ALREADY_REDEEMED' || /ya fue usado/i.test(message))
+    return new Error('Este premio ya fue usado.');
+  return error instanceof Error ? error : new Error('No pudimos completar.');
+}
 
 export function OperationsPanel({
   restaurantId,
@@ -39,10 +74,13 @@ export function OperationsPanel({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [scanError, setScanError] = useState<Error | null>(null);
   const [result, setResult] = useState<ScanResult | null>(null);
-  const [reference, setReference] = useState('');
+  const [stamped, setStamped] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [opError, setOpError] = useState<unknown>(null);
+  const [chosenLocation, setChosenLocation] = useState(readLastLocation);
+  const manual = useRef<HTMLDetailsElement>(null);
   const autoLookup = useRef(false);
   const lookupRef = useRef<(value: string, kind: ScanPurpose) => Promise<void>>(
     async () => {},
@@ -57,18 +95,21 @@ export function OperationsPanel({
 
   async function lookupValue(value: string, kind: ScanPurpose = purpose) {
     if (scanAction.isPending || purchaseAction.isPending) return;
+    const inferred = inferScanPurpose(value, window.location.origin);
     const parsed = parseCardScan(
       value,
       window.location.origin,
       restaurantId,
       appOrigin.origin,
-      kind,
+      inferred ?? kind,
     );
     setScanError(null);
+    setOpError(null);
     setResult(null);
     setMessage('');
     setWhatsapp('');
     setConfirm(false);
+    setStamped(false);
     if (!parsed) {
       setScanError(new Error('Escanea o pega un código válido.'));
       return;
@@ -87,74 +128,99 @@ export function OperationsPanel({
       });
       setResult(scanned);
       clearPendingScan();
+      // Escanear la tarjeta es registrar la visita. Solo se pregunta la
+      // sucursal la primera vez a quien trabaja en varias.
+      if (
+        resolved === 'card' &&
+        scanned.allowed_actions.includes('purchase') &&
+        (!scanned.locations?.length || resolveLocation(scanned))
+      )
+        await registerStamp(scanned, parsed.token);
     } catch {
       setResult(null);
     }
   }
   lookupRef.current = lookupValue;
 
-  async function purchase(event: FormEvent) {
-    event.preventDefault();
-    if (!result || !reference.trim() || purchaseAction.isPending) return;
+  function resolveLocation(scanned: ScanResult | null) {
+    const options = scanned?.locations ?? [];
+    if (options.length === 1) return options[0].id;
+    return options.some((item) => item.id === chosenLocation)
+      ? chosenLocation
+      : '';
+  }
+  const locations = result?.locations ?? [];
+  const locationId = resolveLocation(result);
+
+  async function registerStamp(scanned: ScanResult, value: string) {
+    const location = resolveLocation(scanned);
     setMessage('');
+    setOpError(null);
     try {
       const next = await purchaseAction.mutateAsync({
         path: '/operator/purchases',
         body: {
           restaurant_id: restaurantId,
-          token,
-          sale_reference: reference.trim(),
+          token: value,
+          ...(location ? { location_id: location } : {}),
         },
       });
+      // El premio se entrega con su propio QR, no con el de la tarjeta.
       setResult({
         card: next.card,
-        phone_masked: result.phone_masked,
-        reward: (() => {
-          const available = next.card.rewards.find(
-            (item) => item.status === 'available',
-          );
-          return available
-            ? {
-                id: available.id,
-                description: available.description,
-                status: available.status,
-                voucher_token: available.voucher?.token ?? null,
-              }
-            : null;
-        })(),
-        allowed_actions: next.card.rewards.some(
-          (item) => item.status === 'available',
-        )
-          ? ['purchase', 'redeem']
-          : ['purchase'],
+        phone_masked: scanned.phone_masked,
+        locations: scanned.locations,
+        reward: null,
+        allowed_actions: [],
       });
-      setReference('');
+      setStamped(true);
+      setToken('');
       setMessage(
         next.card.rewards.some((item) => item.status === 'available')
-          ? 'Compra registrada. Hay un premio disponible.'
-          : 'Compra registrada. Se sumó un sello.',
+          ? '¡Sello agregado! El cliente tiene un premio: escanea el QR del premio para entregarlo.'
+          : '¡Sello agregado!',
       );
-    } catch {}
+    } catch (error) {
+      setOpError(error);
+    }
+  }
+
+  async function purchase(event: FormEvent) {
+    event.preventDefault();
+    if (!result || purchaseAction.isPending) return;
+    if (locations.length > 1 && !locationId) return;
+    await registerStamp(result, token);
   }
 
   async function redeem(event: FormEvent) {
     event.preventDefault();
     if (!result || !confirm || redeemAction.isPending) return;
     setMessage('');
+    setOpError(null);
     try {
       const next = await redeemAction.mutateAsync({
         path: '/operator/redemptions',
-        body: { restaurant_id: restaurantId, token, confirm: true },
+        body: {
+          restaurant_id: restaurantId,
+          token,
+          confirm: true,
+          ...(locationId ? { location_id: locationId } : {}),
+        },
       });
       setResult({
         card: next.card,
         phone_masked: result.phone_masked,
+        locations: result.locations,
         reward: null,
         allowed_actions: ['purchase'],
       });
       setConfirm(false);
-      setMessage('Premio entregado. El nuevo ciclo empieza en cero.');
-    } catch {}
+      setMessage(
+        `Premio canjeado: ${result.reward?.description ?? 'entregado'}`,
+      );
+    } catch (error) {
+      setOpError(error);
+    }
   }
 
   async function resend() {
@@ -167,18 +233,6 @@ export function OperationsPanel({
       });
       setWhatsapp(sent.whatsapp_url);
       setMessage('Preparamos el enlace de WhatsApp. Ábrelo para enviarlo.');
-    } catch {}
-  }
-
-  async function refresh() {
-    if (!token) return;
-    try {
-      setResult(
-        await scanAction.mutateAsync({
-          path: '/operator/scans',
-          body: { restaurant_id: restaurantId, token, purpose },
-        }),
-      );
     } catch {}
   }
 
@@ -195,87 +249,104 @@ export function OperationsPanel({
         description={
           purpose === 'reward'
             ? 'Revisa el premio, confirma la entrega y comienza el siguiente ciclo.'
-            : 'Escanea el QR de la tarjeta del cliente y registra su compra.'
+            : 'Escanea el QR del cliente y el sello se suma solo.'
         }
       />
       <div className="button-row">
         <Button
-          variant="secondary"
           onClick={() => setCameraOpen(true)}
           disabled={cameraOpen || scanAction.isPending}
         >
-          <Camera size={18} /> Escanear con cámara
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => void refresh()}
-          disabled={!token || scanAction.isPending}
-        >
-          <RefreshCw size={16} /> Actualizar
+          <Camera size={18} />{' '}
+          {stamped ? 'Escanear otro cliente' : 'Escanear QR del cliente'}
         </Button>
       </div>
       {cameraOpen && (
         <QrCamera
           onClose={() => setCameraOpen(false)}
+          onManual={() => {
+            if (manual.current) manual.current.open = true;
+            document
+              .querySelector<HTMLInputElement>('[data-manual-code]')
+              ?.focus();
+          }}
           onRead={(value) => {
             setCameraOpen(false);
             void lookupValue(value);
           }}
         />
       )}
-      <form
-        className="scan-form panel"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void lookupValue(token);
-        }}
-      >
-        <div className="scan-symbol">
-          <ScanLine size={27} />
-        </div>
-        <Field
-          label="Código o enlace del QR"
-          hint="Usa la cámara, tu lector o pega el código que muestra el cliente."
+      <details className="token-details" ref={manual}>
+        <summary>¿No funciona la cámara? Escribe el código</summary>
+        <form
+          className="scan-form panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void lookupValue(token);
+          }}
         >
-          {(id) => (
-            <Input
-              id={id}
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder="Código del QR"
-              autoComplete="off"
-              disabled={scanAction.isPending}
-              required
-              maxLength={2048}
-            />
-          )}
-        </Field>
-        <Field label="Tipo de código">
-          {(id) => (
-            <select
-              id={id}
-              className="input"
-              value={purpose}
-              onChange={(event) =>
-                setPurpose(event.target.value as ScanPurpose)
-              }
-            >
-              <option value="card">Tarjeta del cliente</option>
-              <option value="reward">Comprobante de premio</option>
-            </select>
-          )}
-        </Field>
-        <Button disabled={scanAction.isPending} type="submit">
-          <QrCode size={18} />
-          {scanAction.isPending ? 'Buscando…' : 'Abrir tarjeta'}
-        </Button>
-      </form>
+          <div className="scan-symbol">
+            <ScanLine size={27} />
+          </div>
+          <Field
+            label="Código o enlace del QR"
+            hint="Usa la cámara, tu lector o pega el código que muestra el cliente."
+          >
+            {(id) => (
+              <Input
+                id={id}
+                value={token}
+                onChange={(event) => {
+                  setToken(event.target.value);
+                  const inferred = inferScanPurpose(
+                    event.target.value,
+                    window.location.origin,
+                  );
+                  if (inferred) setPurpose(inferred);
+                }}
+                placeholder="Código del QR"
+                data-manual-code
+                inputMode="text"
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                disabled={scanAction.isPending}
+                required
+                maxLength={2048}
+              />
+            )}
+          </Field>
+          <Field label="Tipo de código">
+            {(id) => (
+              <select
+                id={id}
+                className="input"
+                value={purpose}
+                onChange={(event) =>
+                  setPurpose(event.target.value as ScanPurpose)
+                }
+              >
+                <option value="card">Tarjeta del cliente</option>
+                <option value="reward">Comprobante de premio</option>
+              </select>
+            )}
+          </Field>
+          <Button disabled={scanAction.isPending} type="submit">
+            <QrCode size={18} />
+            {scanAction.isPending ? 'Buscando…' : 'Usar código'}
+          </Button>
+        </form>
+      </details>
       <ErrorNotice
         error={
           scanError ||
-          scanAction.error ||
-          purchaseAction.error ||
-          redeemAction.error ||
+          friendlyError(
+            scanAction.error ||
+              opError ||
+              purchaseAction.error ||
+              redeemAction.error,
+          ) ||
           resendAction.error
         }
       />
@@ -311,10 +382,6 @@ export function OperationsPanel({
                 sellos
               </span>
             </div>
-            <p className="field-hint">
-              Estado del ciclo: {card.cycle?.state ?? 'sin ciclo'}. La tarjeta
-              del cliente se actualiza sola al confirmar la operación.
-            </p>
           </section>
           <section className="stack">
             {purchaseAllowed && (
@@ -326,28 +393,49 @@ export function OperationsPanel({
                   <span>+1</span>
                   <div>
                     <strong>Un sello por compra</strong>
-                    <p>El backend fija la cantidad; no se puede editar.</p>
+                    <p>Confirma la sucursal para agregarlo.</p>
                   </div>
                 </div>
-                <Field
-                  label="Referencia única de venta"
-                  hint="Número de recibo o factura. No se puede repetir en este restaurante."
+                {locations.length === 1 && <p>Sucursal: {locations[0].name}</p>}
+                {locations.length > 1 && (
+                  <Field label="Sucursal">
+                    {(id) => (
+                      <select
+                        id={id}
+                        className="input"
+                        value={locationId}
+                        required
+                        onChange={(event) => {
+                          setChosenLocation(event.target.value);
+                          try {
+                            localStorage.setItem(
+                              lastLocationKey,
+                              event.target.value,
+                            );
+                          } catch {}
+                        }}
+                      >
+                        <option value="" disabled>
+                          Elige la sucursal
+                        </option>
+                        {locations.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                )}
+                <Button
+                  className="w-full"
+                  disabled={
+                    purchaseAction.isPending ||
+                    (locations.length > 1 && !locationId)
+                  }
+                  type="submit"
                 >
-                  {(id) => (
-                    <Input
-                      id={id}
-                      value={reference}
-                      onChange={(event) => setReference(event.target.value)}
-                      required
-                      maxLength={100}
-                      placeholder="Ej. FACT-1042"
-                    />
-                  )}
-                </Field>
-                <Button disabled={purchaseAction.isPending} type="submit">
-                  {purchaseAction.isPending
-                    ? 'Registrando…'
-                    : 'Registrar compra · +1 sello'}
+                  {purchaseAction.isPending ? 'Agregando…' : 'Agregar sello'}
                 </Button>
               </form>
             )}
@@ -391,7 +479,7 @@ export function OperationsPanel({
                 </Button>
               </form>
             )}
-            {!purchaseAllowed && !redeemAllowed && (
+            {!stamped && !purchaseAllowed && !redeemAllowed && (
               <p className="notice" role="status">
                 Esta tarjeta no permite operaciones en su estado actual.
               </p>

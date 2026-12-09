@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { isDevelopment } from './config';
 export interface PublicUser {
   id: string;
   email: string;
@@ -81,9 +82,30 @@ export function clearSessionCookies(secure: boolean): string[] {
     cookie(name, '', 0, secure),
   );
 }
+function allowedOrigins(request: Request, origin: string): string[] {
+  const allowed = new Set([origin]);
+  for (const value of [process.env.APP_ORIGIN, process.env.PUBLIC_URL]) {
+    const trimmed = value?.trim();
+    if (trimmed) allowed.add(trimmed);
+  }
+  // Solo en desarrollo: permitir entrar desde la IP LAN o un túnel (Host de la petición).
+  if (isDevelopment(process.env)) {
+    const host =
+      request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+    if (host && /^[A-Za-z0-9.:\-[\]]+$/.test(host)) {
+      const proto =
+        request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ??
+        new URL(request.url).protocol.replace(':', '').replace(/^ws/, 'http');
+      allowed.add(`${proto}://${host}`);
+    }
+  }
+  return [...allowed];
+}
 export function sameOrigin(request: Request, origin: string) {
+  const sent = request.headers.get('origin');
   return (
-    request.headers.get('origin') === origin &&
+    !!sent &&
+    allowedOrigins(request, origin).includes(sent) &&
     request.headers.get('sec-fetch-site') !== 'cross-site'
   );
 }
@@ -212,7 +234,10 @@ export function createSessionHandler(options: SessionOptions) {
           405,
         );
       if (!sameOrigin(request, options.origin))
-        throw new SessionError(403, 'Origen de solicitud no permitido.');
+        throw new SessionError(
+          403,
+          `Origen de solicitud no permitido. Abre la app desde ${options.origin} (configura PUBLIC_URL o APP_ORIGIN).`,
+        );
       if (!request.headers.get('content-type')?.startsWith('application/json'))
         throw new SessionError(400, 'Se requiere JSON válido.');
       const reader = request.body?.getReader();

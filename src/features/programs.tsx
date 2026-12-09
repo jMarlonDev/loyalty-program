@@ -90,6 +90,9 @@ export function ProgramsPanel({
           </div>
           <PublicShareQr
             path={`/join/${encodeURIComponent(sharing.public_code)}`}
+            title="QR para que tus clientes se inscriban"
+            description="Muéstralo en tu local. El cliente lo escanea, deja su teléfono y obtiene su tarjeta de sellos. Este QR no da sellos."
+            printName={sharing.name}
           />
         </div>
       )}
@@ -102,30 +105,23 @@ export function ProgramsPanel({
                 {statusLabel(program.status)}
               </span>
               <div className="button-row">
+                {program.status === 'active' && (
+                  <Button variant="ghost" onClick={() => setSharing(program)}>
+                    <QrCode size={17} />
+                    QR del local
+                  </Button>
+                )}
                 {canManage && (
                   <Button variant="ghost" onClick={() => setEditing(program)}>
                     <Palette size={17} />
                     Editar
                   </Button>
-                )}{' '}
+                )}
                 {canManage && (
                   <Button variant="ghost" onClick={() => setResults(program)}>
                     Resultados
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  disabled={program.status !== 'active'}
-                  title={
-                    program.status !== 'active'
-                      ? 'Activa el programa para compartir su inscripción.'
-                      : undefined
-                  }
-                  onClick={() => setSharing(program)}
-                >
-                  <QrCode size={17} />
-                  Compartir
-                </Button>
               </div>
             </div>
           </article>

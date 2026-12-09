@@ -16,21 +16,23 @@ TanStack Start + React + TanStack Router/Query, shadcn/Radix + Tailwind, Nitro/N
 - `backend/docs/specs` specs (NEXT-001…005 vigentes), `backend/docs/business-rules.md` reglas BR.
 - Tests: `tests/{ui,server,realtime}`, `backend/tests/{unit,integration,e2e,tooling}`.
 
-## Modelo de datos (28 tablas)
-Negocio: `restaurants`, `locations` (sucursales), `loyalty_programs`. Personal: `users`, `restaurant_employees`, `operator_invitations` (`roles`, `invitations` heredadas → retirar en P9). Cliente: `customers` (solo teléfono E.164), `customer_sessions` (hash de cookie), `memberships`, `loyalty_cards`. Contabilidad: `purchases`, `loyalty_ledger_entries`, `loyalty_cycles`, `rewards`, `reward_purchase_allocations`, `reward_vouchers`, `reward_deliveries`. Control: `idempotency_records`, `audit_events`, `card_events_outbox`, `customer_event_leases`, `closure_consents`, `enrollment_attempts`. Transferencia: `card_transfers`. Staff: `staff_sessions`. Migraciones hasta `0008`.
+## Modelo de datos (30 tablas)
+Negocio: `restaurants`, `locations` (sucursales), `loyalty_programs`. Personal: `users`, `restaurant_employees`, `operator_invitations` (`roles`, `invitations` heredadas → retirar en P9). Cliente: `customers` (solo teléfono E.164), `customer_sessions` (hash de cookie), `memberships`, `loyalty_cards`. Contabilidad: `purchases`, `loyalty_ledger_entries`, `loyalty_cycles`, `rewards`, `reward_purchase_allocations`, `reward_vouchers`, `reward_deliveries`. Control: `idempotency_records`, `audit_events`, `card_events_outbox`, `customer_event_leases`, `closure_consents`, `enrollment_attempts`. Transferencia: `card_transfers`. Staff: `staff_sessions`, `employee_locations`, `branch_invitations`. Migraciones hasta `0010`.
 
 ## Reglas de negocio (no negociables)
 1. Cliente = solo teléfono (sin contraseña ni otros datos). El teléfono CREA la tarjeta y no la abre (NEXT-006): un número con tarjeta activa → 409 sin datos. La sesión del dispositivo (cookie de 400 días) está ligada a una tarjeta y no hay logout. 5 altas/hora por IP y dispositivo. «Salir del programa» la cierra y pierde sellos y premios. Cambio de celular: transferencia con QR de un solo uso (10 min) desde el admin o un empleado con `can_transfer_cards`.
 2. Admin/empleado: correo + contraseña local (AUTH-LOCAL-001, `backend/src/infrastructure/local-auth.ts`, `AUTH_PROVIDER=local` por defecto). Hash scrypt y tabla `staff_sessions` con hashes de tokens; refresh que rota; 10 fallos/15 min por correo; `must_change_password` obliga a cambiar la contraseña temporal. Misma ruta `/api/session` (SessionAuth local) y cookie distinta de la del cliente. Roles fijos admin|empleado. Las cuentas antiguas de Supabase sin contraseña local no pueden entrar.
-3. Admin: crea sucursales (nombre, dirección, punto físico), empleados manuales (contraseña temporal) o QR de invitación por sucursal y empleado (expiración, límite de usos, renovar = revocar + emitir).
-4. Empleado: solo escanea. QR de cliente → +1 sello exacto; QR de premio → canje. Solo en sus sucursales.
-5. QR de cliente: HMAC rotativo (60 s, se acepta unos 2 min). Espera mínima entre sellos por cliente y sucursal configurable (4 h por defecto). Idempotencia + transacción. Referencia de ticket opcional y única si existe.
-6. Meta completada → tarjeta a 0 + premio pendiente (varios posibles) con QR de un solo uso; un segundo canje se rechaza.
+3. Admin (BRANCH-001, `backend/src/infrastructure/branch-repository.ts`, `branch-routes.ts`): crea sucursales (nombre, dirección, `physical_point`) y empleados manuales (contraseña temporal mostrada una vez, `must_change_password`). Emite QRs de invitación por sucursal `/join-staff#token=…` (vencimiento, `max_uses`; renovar = revocar + emitir; estados `valid|expired|revoked|exhausted`). Vínculo empleado↔sucursal en `employee_locations`.
+4. Empleado: solo escanea. QR de cliente → +1 sello exacto y automático, sin confirmar (con varias sucursales elige la primera vez y se recuerda); QR de premio → canje. Solo en sus sucursales (`staffLocation`: `location_id` opcional; con varias sucursales debe elegir; sin sucursal → 403). Los fragmentos de QR usan el formato `#token=<token>`.
+5. QR de cliente (`backend/src/infrastructure/card-qr.ts`): token HMAC `c1…` de 50 chars que rota cada 60 s y vale la ventana actual y la anterior; el token estático ya no sirve para sellar. Espera entre sellos por cliente y sucursal = `loyalty_programs.stamp_cooldown_minutes` (240 por defecto) → 429 STAMP_COOLDOWN; `STAMP_COOLDOWN_MINUTES` la sobrescribe solo fuera de producción. Idempotencia por `cardId` + transacción. Referencia de ticket opcional y única si existe.
+6. Meta completada → premio pendiente y ciclo nuevo en 0 de inmediato (puede haber varios premios). El canje debita el ciclo del premio; el QR del premio es de un solo uso y un segundo canje da 409 «Este premio ya fue usado.».
 7. Auditoría de cada intento: actor, instante, sucursal y resultado. Autorización siempre en el servidor.
 8. Tiempo real: WebSocket tras el commit; el saldo canónico está en la BD.
 
 ## Comandos
-- `npm run dev` (Vite en 192.168.33.9:3000; pendiente `0.0.0.0` + `PUBLIC_URL`, D-08)
+- `npm run local` (compila y sirve por HTTP en la LAN con `NODE_ENV=development`; es el que se usa en celulares) · `npm run local:start` (sin recompilar)
+- `npm run dev` (solo para programar: en celular tarda más de 1 min; Vite en 0.0.0.0:3000; `PUBLIC_URL` gana sobre `APP_ORIGIN` para los QR) · `npm run dev:https` + `npm run dev:certs` (mkcert, D-08)
+- `npm run seed` (opcional, datos de ejemplo; imprime los accesos). La base local empieza vacía: las cuentas se crean desde la app (`PRUEBAS.md`)
 - `npm run check` (lint + tipos + unit) · `npm run test:db -- --sequence.shuffle` (PostgreSQL temporal en Docker)
 - `npm run build` · `npm run generate` (Drizzle) · `npm run db:check` · `npm run test:browser:production`
 - No usar `drizzle push`, no apuntar los tests al `.env` real y no migrar remoto sin autorización.
@@ -45,6 +47,10 @@ Remoto SSH `git@github.com:jMarlonDev/loyalty-program.git`. `main` ← `develop`
 - Base `develop` @ `761e962`: NEXT-001 (teléfono, operadores, ciclos, outbox, WS) local; 517 tests DB verdes al 2026-10-19.
 - **D-01 / NEXT-006** (2026-11-27): inscripción por teléfono, tarjeta por dispositivo, cierre, reinscripción, admin de tarjetas y transferencia. Ramas `feat/d01-backend` → `feat/d01-tests` → `feat/d01-frontend`. 537 tests DB (semilla 20261019), 236 UI/servidor y 260 unit backend. Con la semilla 20261127 fallan 3 tests de `next-flow`/`customer-events-adapters` que dependen del orden (pendiente aislarlos). Spec `backend/docs/specs/NEXT-006-inscripcion-cliente.md`; manual en `PRUEBAS.md`.
 - **AUTH-LOCAL** (`feat/auth-local`): 552 tests DB, 246 UI/servidor y 261 unit.
+- **BRANCH** (`feat/sucursales-invitaciones`): 578 tests DB, 256 UI/servidor y 271 unit.
+- **SELLOS** (`feat/sellos-cooldown`): 592 tests DB, 263 UI/servidor y 271 unit.
+- **LOGIN-QR-MOVIL** (`fix/login-qr-movil`): origen LAN/túnel en dev, errores de login y redirección por rol; seed local; celular y código manual en join-staff; «Sucursal principal» al crear el negocio; QR de inscripción imprimible; `parseCardScan` acepta tokens c1 de 50 chars con cualquier host; móvil (44 px, inputs, escáner con HTTPS/reintento). 595 tests DB y 270 UI/servidor y 271 unit backend.
+- **FLUJO-RAPIDO** (`feat/flujo-rapido`, sobre `fix/login-qr-movil`): `/join` con datos del servidor (`src/lib/join-data.ts`) y formulario directo; escaneo = sello; invitación por QR/enlace en Empleados; `/join-staff` pide confirmar si ya hay sesión; assets en gzip/brotli; `/join` y `/cards` no consultan la sesión del personal. `npm run migrate` usa el `.env` raíz (antes `drizzle-kit` tomaba `backend/.env`, remoto). 595 tests DB, 273 UI/servidor y 271 unit. `tests/browser` sigue desactualizado desde BRANCH.
 - **Fase 1 (lógica)** pendiente: sucursales/empleados/invitaciones renovables, cooldown 4 h, ticket opcional, reset a 0 + premios múltiples, tests de integración por regla.
 - **Fase 2 (QR/tiempo real)** pendiente: HMAC rotativo, QR de premio en la app, WS.
 - **Fase 3 (UI mobile-first)** pendiente: solo con la fase 1 en verde. PWA, botón dev «Agregar sello».

@@ -1,3 +1,4 @@
+import textFont from '@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?url';
 import type { QueryClient } from '@tanstack/react-query';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -23,6 +24,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             'Tarjetas de fidelización para tu restaurante. Acumula sellos, comparte tu QR y recompensa cada visita.',
         },
         { name: 'theme-color', content: '#f7f5ef' },
+      ],
+      links: [
+        {
+          rel: 'preload',
+          href: textFont,
+          as: 'font',
+          type: 'font/woff2',
+          crossOrigin: 'anonymous',
+        },
       ],
     }),
     component: Root,

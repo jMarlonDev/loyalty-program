@@ -55,9 +55,7 @@ describe('cámara QR móvil', () => {
   it('explica denegación y mantiene salida hacia código manual', async () => {
     camera.get.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     render(<QrCamera onRead={vi.fn()} onClose={vi.fn()} />);
-    expect(
-      await screen.findByText(/Permite el acceso a la cámara/),
-    ).toBeVisible();
+    expect(await screen.findByText(/Permiso de cámara denegado/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cerrar cámara' })).toBeVisible();
   });
   it('cierra recursos si permiso se concede después de desmontar', async () => {

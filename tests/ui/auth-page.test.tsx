@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPage } from '../../src/features/auth-page';
+import { resetAuthProviderCache } from '../../src/lib/auth-provider-kind';
 
 const auth = vi.hoisted(() => ({
   user: null as null | { email: string },
@@ -12,8 +13,18 @@ const auth = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 vi.mock('../../src/lib/auth', () => ({ useAuth: () => auth }));
+/** Estas pruebas cubren el acceso con Supabase (correo y Google). */
 beforeEach(() => {
   vi.clearAllMocks();
+  resetAuthProviderCache();
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockImplementation(async () =>
+        Response.json({ data: { authProvider: 'supabase' } }),
+      ),
+  );
   auth.user = null;
   auth.error = null;
   auth.signup.mockResolvedValue({ confirmationRequired: true });
@@ -37,7 +48,7 @@ function fillSignup() {
 describe('ACCESS-001 destino y errores de acceso', () => {
   it('ROLE-001 registro de negocio explícito conserva intención tras confirmar el correo', async () => {
     render(<AuthPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Administrar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Administrar' }));
     fillSignup();
     await waitFor(() =>
       expect(auth.signup).toHaveBeenCalledWith(
@@ -50,7 +61,9 @@ describe('ACCESS-001 destino y errores de acceso', () => {
   });
   it('conserva la elección de tarjetas también al confirmar el registro por correo', async () => {
     render(<AuthPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mis tarjetas' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mis tarjetas' }),
+    );
     fillSignup();
     await waitFor(() =>
       expect(auth.signup).toHaveBeenCalledWith(
@@ -72,7 +85,7 @@ describe('ACCESS-001 destino y errores de acceso', () => {
     expect(
       screen.queryByRole('button', { name: 'Mis tarjetas' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Google' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Google' }));
     expect(auth.google).toHaveBeenCalledWith('/join/club');
   });
   it('explica callback caducado sin reflejar texto remoto', () => {

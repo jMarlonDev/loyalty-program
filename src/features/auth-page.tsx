@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { useAuth } from '../lib/auth';
 import { useAuthProvider } from '../lib/auth-provider-kind';
 import { safeReturnTo } from './forms';
+
 export function AuthPage() {
   const auth = useAuth();
   const local = useAuthProvider() === 'local';
@@ -112,8 +113,8 @@ export function AuthPage() {
       : next.startsWith('/scan')
         ? 'Entra con la cuenta de tu equipo para registrar la compra del cliente.'
         : destination === '/app?onboarding=business'
-          ? 'Crea tu cuenta y registra tu restaurante para administrarlo. Invita a tu equipo desde la sección Equipo.'
-          : 'Entra para continuar en tu restaurante o consultar tus tarjetas, según los permisos de tu cuenta.';
+          ? 'Crea tu cuenta y registra tu restaurante para administrarlo. Invita a tu equipo desde las secciones Sucursales y Empleados.'
+          : 'Entra para administrar tu restaurante o escanear a tus clientes.';
   return (
     <div className="auth-page">
       <header>
@@ -158,31 +159,33 @@ export function AuthPage() {
                 ? 'Elige una contraseña segura para tu cuenta.'
                 : accessContext}
           </p>
-          {['login', 'signup'].includes(mode) && !fixedDestination && (
-            <fieldset
-              className="segmented"
-              aria-label="Destino después de entrar"
-            >
-              <button
-                type="button"
-                aria-pressed={next === '/cards'}
-                className={next === '/cards' ? 'selected' : ''}
-                onClick={() => setNext('/cards')}
-                disabled={busy}
+          {['login', 'signup'].includes(mode) &&
+            !fixedDestination &&
+            !local && (
+              <fieldset
+                className="segmented"
+                aria-label="Destino después de entrar"
               >
-                Mis tarjetas
-              </button>
-              <button
-                type="button"
-                aria-pressed={next === '/app'}
-                className={next === '/app' ? 'selected' : ''}
-                onClick={() => setNext('/app')}
-                disabled={busy}
-              >
-                Administrar
-              </button>
-            </fieldset>
-          )}
+                <button
+                  type="button"
+                  aria-pressed={next === '/cards'}
+                  className={next === '/cards' ? 'selected' : ''}
+                  onClick={() => setNext('/cards')}
+                  disabled={busy}
+                >
+                  Mis tarjetas
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={next === '/app'}
+                  className={next === '/app' ? 'selected' : ''}
+                  onClick={() => setNext('/app')}
+                  disabled={busy}
+                >
+                  Administrar
+                </button>
+              </fieldset>
+            )}
           {auth.user && ['login', 'signup'].includes(mode) && (
             <div className="notice stack">
               <AccountSession>
@@ -231,7 +234,10 @@ export function AuthPage() {
                       <Input
                         id={id}
                         type="email"
-                        autoComplete="email"
+                        inputMode="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        autoComplete={mode === 'login' ? 'username' : 'email'}
                         placeholder="tu@correo.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}

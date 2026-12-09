@@ -57,7 +57,7 @@ const liveQueryOptions = {
 } as const;
 export function useResource<T>(
   path: string | null,
-  options: { live?: boolean } = {},
+  options: { live?: boolean; initialData?: T } = {},
 ) {
   return useQuery({
     queryKey: [path],
@@ -65,6 +65,9 @@ export function useResource<T>(
       api<{ data: T }>(path ?? '', { signal }).then((result) => result.data),
     enabled: Boolean(path),
     retry: false,
+    ...(options.initialData === undefined
+      ? {}
+      : { initialData: options.initialData as never }),
     ...(options.live ? liveQueryOptions : {}),
   });
 }
@@ -199,8 +202,9 @@ export function useCustomerAction<T = Record<string, unknown>>() {
   });
 }
 
-export function useCustomerSession() {
+export function useCustomerSession(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['customer', 'session'],
     queryFn: async () => {
       try {

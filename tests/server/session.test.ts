@@ -411,3 +411,29 @@ it('SESSION-003 fallo de revocación confirma borrado de cookies al navegador', 
       .every((cookie) => cookie.includes('Max-Age=0')),
   ).toBe(true);
 });
+
+describe('sameOrigin (login desde LAN/túnel)', () => {
+  const req = (origin: string) =>
+    new Request('http://192.168.1.5:3000/api/session', {
+      method: 'POST',
+      headers: { origin, host: '192.168.1.5:3000' },
+    });
+  it('rechaza un origen distinto en producción y acepta el del Host en desarrollo', async () => {
+    const { sameOrigin } = await import('../../src/server/session');
+    const previous = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      expect(sameOrigin(req('http://192.168.1.5:3000'), 'https://a.test')).toBe(
+        false,
+      );
+      expect(sameOrigin(req('https://a.test'), 'https://a.test')).toBe(true);
+      process.env.NODE_ENV = 'development';
+      expect(sameOrigin(req('http://192.168.1.5:3000'), 'https://a.test')).toBe(
+        true,
+      );
+      expect(sameOrigin(req('http://evil.test'), 'https://a.test')).toBe(false);
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+});

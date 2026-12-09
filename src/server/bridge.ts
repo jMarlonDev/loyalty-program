@@ -52,6 +52,10 @@ export function createApiBridge(options: {
       headers.set('authorization', `Bearer ${access}`);
     }
     headers.delete('cookie');
+    // `sameOrigin` es la única regla de orígenes propios (en desarrollo, también
+    // la IP LAN o el túnel). El backend compara con el origen canónico.
+    if (sameOrigin(request, options.origin))
+      headers.set('origin', options.origin);
     // These properties come from the server adapter, never HTTP forwarding headers.
     const incoming = request as Request & {
       ip?: string;

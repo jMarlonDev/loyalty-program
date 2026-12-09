@@ -1,3 +1,5 @@
+import { sameOrigin } from './session';
+
 export type CustomerEventPrincipal = { sessionId: string; customerId: string };
 
 export interface CustomerEventAuthorization {
@@ -146,7 +148,7 @@ export function createCustomerEventGateway(options: {
 
   return {
     async upgrade(request: Request): Promise<CustomerEventPrincipal> {
-      if (request.headers.get('origin') !== options.origin)
+      if (!sameOrigin(request, options.origin))
         throw new Response(null, { status: 403 });
       if (stopped) throw new Response(null, { status: 503 });
       const principal = await options.authorization.authenticate(request);

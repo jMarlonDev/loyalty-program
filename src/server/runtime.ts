@@ -3,10 +3,10 @@ import { Pool } from 'pg';
 import { createApp } from '../../backend/src/app';
 import { SupabaseIdentityProvider } from '../../backend/src/infrastructure/identity-provider';
 import { LocalAuthStore } from '../../backend/src/infrastructure/local-auth';
-import { PgNextRepository } from '../../backend/src/infrastructure/next-repository';
+
 import { createBaseApp } from '../../backend/src/presentation/http/base-app';
 import { createApiBridge } from './bridge';
-import { loadRuntimeConfig } from './config';
+import { isDevelopment, loadRuntimeConfig } from './config';
 import { createLocalSessionAuth } from './local-session-auth';
 import { publicConfig } from './public-config';
 import { createRealtime } from './realtime';
@@ -21,6 +21,16 @@ const liveness = createBaseApp({
   },
 });
 
+function parseCooldown(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  const minutes = Number(value);
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) {
+    console.error('Ignoring invalid STAMP_COOLDOWN_MINUTES');
+    return undefined;
+  }
+  return minutes;
+}
+
 function createRuntime() {
   // Runtime only; no variables are serialized into the browser bundle.
   loadDotEnv({ path: ['.env', 'backend/.env'], quiet: true });
@@ -31,7 +41,7 @@ function createRuntime() {
     console.error('Invalid server configuration. Run npm run env:check.');
     throw new RuntimeConfigurationError();
   }
-  const development = process.env.NODE_ENV !== 'production';
+  const development = isDevelopment(process.env);
   const pool = new Pool({
     connectionString: settings.databaseUrl,
     connectionTimeoutMillis: 5000,
@@ -61,6 +71,10 @@ function createRuntime() {
     cardTokenEncryptionKey: settings.cardTokenEncryptionKey,
     corsOrigins: settings.corsOrigins,
     publicOrigin: settings.origin,
+    // D-06: STAMP_COOLDOWN_MINUTES solo se respeta fuera de producción.
+    stampCooldownMinutes: development
+      ? parseCooldown(process.env.STAMP_COOLDOWN_MINUTES)
+      : undefined,
     log: (entry) => console.info(JSON.stringify(entry)),
   });
   const api = createApiBridge({

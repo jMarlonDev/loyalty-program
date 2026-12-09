@@ -4,7 +4,9 @@ export interface CardScan {
   restaurantId: string;
   purpose?: ScanPurpose;
 }
-const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+// Tarjeta: HMAC rotativo `c1` + 48 chars. Premio/heredado: 43 chars.
+export const tokenPattern = /^(?:c1[A-Za-z0-9_-]{48}|[A-Za-z0-9_-]{43})$/;
+export const cardTokenPattern = /^c1[A-Za-z0-9_-]{48}$/;
 export const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const pendingKey = 'loyalty.pending-card-scan';
@@ -33,10 +35,12 @@ export function parseCardScan(
   if (tokenPattern.test(raw) && restaurantId)
     return { token: raw, restaurantId, purpose: defaultPurpose };
   try {
+    // El host no importa (PUBLIC_URL, túnel o IP LAN pueden diferir del
+    // origen del empleado): el token solo se envía a nuestro propio backend.
+    void configuredOrigin;
     const url = new URL(raw, origin);
     if (
-      (url.origin !== new URL(origin).origin &&
-        url.origin !== new URL(configuredOrigin || origin).origin) ||
+      !['http:', 'https:'].includes(url.protocol) ||
       !['/scan', '/reward'].includes(url.pathname) ||
       url.search ||
       url.username ||
@@ -65,6 +69,18 @@ export function parseCardScan(
   } catch {
     return null;
   }
+}
+
+/** Infiere el tipo de un token o enlace pegado a mano. */
+export function inferScanPurpose(
+  value: string,
+  origin: string,
+): ScanPurpose | null {
+  const raw = value.trim();
+  if (cardTokenPattern.test(raw)) return 'card';
+  const parsed = parseCardScan(raw, origin, undefined, null);
+  if (parsed) return parsed.purpose ?? 'card';
+  return null;
 }
 
 export function clearPendingScan() {

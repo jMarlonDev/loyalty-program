@@ -28,7 +28,7 @@
     "test:e2e": "vitest run --project e2e",
     "test:coverage": "vitest run --project unit --project integration --project e2e --coverage",
     "generate": "npm run test:tooling && drizzle-kit generate",
-    "migrate": "npm run test:tooling && drizzle-kit migrate --config drizzle.migrate.config.ts",
+    "migrate": "npm run test:tooling && node --env-file-if-exists=../.env ../node_modules/drizzle-kit/bin.cjs migrate --config drizzle.migrate.config.ts",
     "db:check": "drizzle-kit check",
     "skills:install": "node scripts/install-skills.mjs"
   },

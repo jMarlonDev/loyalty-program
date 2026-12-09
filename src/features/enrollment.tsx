@@ -1,5 +1,11 @@
-import { ArrowRight, Check, Phone } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Phone } from 'lucide-react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AccountSession } from '../components/account-session';
 import {
   Brand,
@@ -58,18 +64,50 @@ function enrollmentError(error: unknown) {
   return <ErrorNotice error={error} />;
 }
 
-export function EnrollmentPage({ code }: { code: string }) {
+export function EnrollmentPage({
+  code,
+  initialProgram,
+  hasSession = true,
+  onCard,
+}: {
+  code: string;
+  /** Programa ya leído en el servidor: evita esperar a la API. */
+  initialProgram?: Program;
+  /** Sin cookie de cliente no hay nada que buscar: se muestra el formulario. */
+  hasSession?: boolean;
+  /** Abre la tarjeta en cuanto existe. */
+  onCard?: (cardId: string) => void;
+}) {
   const program = useResource<Program>(
     `/public/programs/${encodeURIComponent(code)}`,
+    { initialData: initialProgram },
   );
-  const session = useCustomerSession();
+  const session = useCustomerSession(hasSession);
   const enroll = useCustomerAction<EnrollmentResult>();
-  const [step, setStep] = useState<'intro' | 'phone' | 'declined'>('intro');
   const [country, setCountry] = useState('CO');
   const [phone, setPhone] = useState('');
   const [result, setResult] = useState<EnrollmentResult | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const autoOpened = useRef(false);
+  const phoneInput = useRef<HTMLInputElement>(null);
+  // Hasta hidratar, enviar el formulario recargaría con el teléfono en la URL.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+    // Conserva lo que la persona escribió antes de que cargara el JS.
+    if (phoneInput.current?.value) setPhone(phoneInput.current.value);
+  }, []);
+
+  const showCard = useCallback(
+    (value: EnrollmentResult) => {
+      saveCardCache(value.card);
+      setResult(value);
+      const needsExplanation =
+        Boolean(value.notice) || (value.existing && !value.same_program);
+      if (!needsExplanation) onCard?.(value.card.id);
+    },
+    [onCard],
+  );
 
   useEffect(() => {
     if (!session.data || autoOpened.current) return;
@@ -79,23 +117,20 @@ export function EnrollmentPage({ code }: { code: string }) {
         path: '/customer/enrollments',
         body: { public_code: code },
       })
-      .then((value) => {
-        saveCardCache(value.card);
-        setResult(value);
-      })
+      .then(showCard)
       .catch(setFailure);
-  }, [session.data, code, enroll]);
+  }, [session.data, code, enroll, showCard]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setFailure(null);
     try {
-      const value = await enroll.mutateAsync({
-        path: '/customer/enrollments',
-        body: { public_code: code, phone, country },
-      });
-      saveCardCache(value.card);
-      setResult(value);
+      showCard(
+        await enroll.mutateAsync({
+          path: '/customer/enrollments',
+          body: { public_code: code, phone, country },
+        }),
+      );
     } catch (error) {
       setResult(null);
       setFailure(error);
@@ -109,10 +144,6 @@ export function EnrollmentPage({ code }: { code: string }) {
     <div className="public-page">
       <header>
         <Brand />
-        <a className="text-link" href="/cards">
-          Mis tarjetas
-          <ArrowRight size={17} />
-        </a>
       </header>
       <main id="main-content" className="enrollment-layout">
         <ErrorNotice
@@ -123,26 +154,11 @@ export function EnrollmentPage({ code }: { code: string }) {
         {program.data && (
           <>
             <section className="enrollment-copy">
-              <h1>
-                Nos gusta
-                <br />
-                que <em>vuelvas.</em>
-              </h1>
-              <h2>{program.data.restaurant_name}</h2>
+              <h1>{program.data.restaurant_name ?? program.data.name}</h1>
               <p>
-                {program.data.description ||
-                  `Con cada compra sumas un sello. Al completar ${program.data.stamps_required}, recibes tu recompensa.`}
+                Completa {program.data.stamps_required} sellos y gana:{' '}
+                <strong>{program.data.reward_description}</strong>.
               </p>
-              <div className="enrollment-terms">
-                <p>
-                  <Check size={18} />
-                  {program.data.stamps_required} compras para ganar
-                </p>
-                <p>
-                  <Check size={18} />
-                  {program.data.reward_description}
-                </p>
-              </div>
               {card ? (
                 <div className="stack">
                   {otherProgram ? (
@@ -196,34 +212,11 @@ export function EnrollmentPage({ code }: { code: string }) {
                     </>
                   )}
                 </div>
-              ) : step === 'declined' ? (
-                <div className="stack">
-                  <p className="notice" role="status">
-                    Sin problema. No creamos ninguna tarjeta. Puedes volver a
-                    escanear el QR cuando quieras.
-                  </p>
-                  <Button variant="secondary" onClick={() => setStep('intro')}>
-                    Quiero unirme
-                  </Button>
-                </div>
-              ) : step === 'intro' ? (
-                <div className="stack">
-                  <p className="field-hint">
-                    Solo necesitas tu teléfono. Sin correo ni contraseña.
-                  </p>
-                  <Button onClick={() => setStep('phone')}>Unirme</Button>
-                  <Button variant="ghost" onClick={() => setStep('declined')}>
-                    Ahora no
-                  </Button>
-                </div>
               ) : (
                 <form
                   className="stack"
                   onSubmit={(event) => void submit(event)}
                 >
-                  <p className="field-hint">
-                    Escribe tu teléfono. No necesitas correo ni contraseña.
-                  </p>
                   <Field label="País">
                     {(id) => (
                       <select
@@ -244,6 +237,7 @@ export function EnrollmentPage({ code }: { code: string }) {
                     {(id) => (
                       <Input
                         id={id}
+                        ref={phoneInput}
                         type="tel"
                         inputMode="tel"
                         autoComplete="tel-national"
@@ -255,27 +249,20 @@ export function EnrollmentPage({ code }: { code: string }) {
                     )}
                   </Field>
                   {failure != null && enrollmentError(failure)}
-                  <Button disabled={enroll.isPending} type="submit">
+                  <Button disabled={!ready || enroll.isPending} type="submit">
                     <Phone size={17} />
                     {enroll.isPending
                       ? 'Creando tu tarjeta…'
                       : 'Obtener mi tarjeta'}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setStep('intro')}
-                  >
-                    Volver
-                  </Button>
+                  <p className="field-hint">
+                    Solo tu teléfono. Sin correo ni contraseña.
+                  </p>
                 </form>
               )}
             </section>
             <aside>
               <LoyaltyCard program={program.data} />
-              <p className="preview-label">
-                Tu tarjeta personal se crea al inscribirte.
-              </p>
             </aside>
           </>
         )}

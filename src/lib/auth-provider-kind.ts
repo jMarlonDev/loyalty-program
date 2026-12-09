@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 export type AuthProviderKind = 'local' | 'supabase';
 let cached: AuthProviderKind | null = null;
 
-/** Reads the server auth mode; 'supabase' until known or on failure. */
+/** Modo de acceso del servidor; 'local' (el predeterminado) hasta conocerlo. */
 export function useAuthProvider(): AuthProviderKind {
-  const [kind, setKind] = useState<AuthProviderKind>(cached ?? 'supabase');
+  const [kind, setKind] = useState<AuthProviderKind>(cached ?? 'local');
   useEffect(() => {
     if (cached) return;
     let live = true;

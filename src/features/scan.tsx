@@ -68,9 +68,15 @@ export function ScanPage() {
               retry={() => void auth.reload()}
             />
             {!scan ? (
-              <Empty title="Escanea una tarjeta para continuar">
-                Abre el QR de un cliente o utiliza la cámara dentro de
-                Operaciones.
+              <Empty
+                title="Escanea una tarjeta para continuar"
+                action={
+                  <Button asChild>
+                    <a href="/app">Abrir el escáner</a>
+                  </Button>
+                }
+              >
+                Abre el QR de un cliente o usa el escáner.
               </Empty>
             ) : !auth.user ? (
               !auth.error && (

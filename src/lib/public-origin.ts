@@ -40,7 +40,9 @@ export function parseAppOrigin(
       throw new Error();
     return origin;
   } catch {
-    throw new Error('Invalid configuration: APP_ORIGIN');
+    throw new Error(
+      'Invalid configuration: PUBLIC_URL/APP_ORIGIN (usa https, o http solo en localhost/IP privada en desarrollo)',
+    );
   }
 }
 

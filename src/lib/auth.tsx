@@ -14,6 +14,8 @@ export interface AuthUser {
   email: string;
   full_name?: string;
   must_change_password?: boolean;
+  /** El servidor confirma que el perfil existe (cuentas locales). */
+  profile_ready?: boolean;
 }
 interface SessionResult {
   user: AuthUser | null;
@@ -42,6 +44,7 @@ let sessionVersion = 0;
 const SESSION_ENDED = 'loyalty:session-ended';
 const SESSION_CHANNEL = 'loyalty-session';
 const RENEW_INTERVAL = 4 * 60_000;
+const customerPath = /^\/(?:join|cards)(?:\/|$)/;
 class SessionActionError extends Error {
   constructor(
     public readonly status: number,
@@ -66,13 +69,47 @@ async function sessionAction(
   action: string,
   fields: Record<string, string> = {},
 ): Promise<SessionResult> {
-  const response = await sessionRequest(action, fields);
-  const payload = await response.json();
-  if (!response.ok)
+  let response: Response;
+  try {
+    response = await sessionRequest(action, fields);
+  } catch {
+    throw new SessionActionError(
+      0,
+      'Sin conexión con el servidor. Revisa tu red e inténtalo de nuevo.',
+    );
+  }
+  let payload: {
+    data?: SessionResult;
+    error?: { message?: string };
+  } | null = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok) {
+    const fallback =
+      response.status === 401
+        ? 'Correo o contraseña incorrectos.'
+        : response.status === 429
+          ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+          : response.status >= 500
+            ? 'El servidor no está disponible. Inténtalo de nuevo en unos minutos.'
+            : 'No se pudo completar el acceso.';
     throw new SessionActionError(
       response.status,
-      payload.error?.message ?? 'No se pudo completar el acceso.',
+      (response.status === 401 ||
+      response.status === 429 ||
+      response.status >= 500
+        ? undefined
+        : payload?.error?.message) ?? fallback,
       response.headers.get('X-Session-Cleared') === '1',
+    );
+  }
+  if (!payload?.data)
+    throw new SessionActionError(
+      response.status,
+      'Respuesta inesperada del servidor.',
     );
   return payload.data;
 }
@@ -119,6 +156,7 @@ export async function authFetch(
   return retried;
 }
 async function ensureProfile(user: AuthUser) {
+  if (user.profile_ready) return;
   const current = await authFetch('/api/v1/me');
   if (current.status === 404) {
     const result = await authFetch('/api/v1/profiles', {
@@ -180,9 +218,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             endSession();
             return;
           }
-          const result = await response.json();
+          const result = await response.json().catch(() => ({}));
           if (!current()) return;
-          if (!response.ok)
+          if (!response.ok || !result.data)
             throw new Error(
               result.error?.message ?? 'No se pudo consultar tu sesión.',
             );
@@ -215,6 +253,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const reload = useCallback(() => restore(), [restore]);
   useEffect(() => {
+    // Las páginas del cliente no usan la cuenta del personal: sin estas
+    // peticiones el QR del local abre antes en el celular.
+    if (customerPath.test(window.location.pathname)) {
+      setLoading(false);
+      return;
+    }
     let timer: ReturnType<typeof setTimeout>;
     let disposed = false;
     const schedule = () => {

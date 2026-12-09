@@ -38,7 +38,10 @@ describe('NEXT-001/004 OpenAPI security contracts', () => {
       'restaurant_id',
       'token',
       'sale_reference',
+      'location_id',
     ]);
+    // D-06: la referencia de ticket es opcional.
+    expect(purchase?.required).toEqual(['restaurant_id', 'token']);
     expect(
       (schemas().RedemptionInput?.properties as JsonObject)?.confirm,
     ).toEqual({ type: 'boolean', const: true });

@@ -92,48 +92,56 @@ beforeEach(() => {
     whatsapp_url: 'https://wa.me/573001234567',
   };
 });
-describe('operación autorizada por el servidor', () => {
-  it('abre el código escaneado sin sumar sellos ni pedir sucursal', async () => {
-    render(
-      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
-    );
-    expect(
-      await screen.findByLabelText('Referencia única de venta'),
-    ).toBeVisible();
-    expect(screen.getByText('••• ••• 45 67')).toBeVisible();
-    expect(screen.queryByText(/Sucursal/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Revertir/ })).toBeNull();
-    expect(state.call).toHaveBeenCalledTimes(1);
-    expect(state.call).toHaveBeenCalledWith({
-      path: '/operator/scans',
-      body: { restaurant_id: restaurantId, token, purpose: 'card' },
-    });
-  });
-
-  it('registra una compra con referencia única y +1 fijo', async () => {
-    render(
-      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
-    );
-    fireEvent.change(
-      await screen.findByLabelText('Referencia única de venta'),
-      { target: { value: 'FACT-9001' } },
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Registrar compra · +1 sello' }),
-    );
+describe('entrada manual', () => {
+  it('desactiva autocorrección e infiere tarjeta c1 pegada a mano', async () => {
+    const c1 = `c1${'B'.repeat(48)}`;
+    render(<OperationsPanel restaurantId={restaurantId} />);
+    const input = screen.getByLabelText(/Código o enlace/);
+    expect(input).toHaveAttribute('autocapitalize', 'off');
+    expect(input).toHaveAttribute('spellcheck', 'false');
+    fireEvent.change(input, { target: { value: c1 } });
+    expect(screen.getByLabelText('Tipo de código')).toHaveValue('card');
+    fireEvent.click(screen.getByRole('button', { name: /Usar código/ }));
     await waitFor(() =>
       expect(state.call).toHaveBeenCalledWith({
-        path: '/operator/purchases',
-        body: {
-          restaurant_id: restaurantId,
-          token,
-          sale_reference: 'FACT-9001',
-        },
+        path: '/operator/scans',
+        body: { restaurant_id: restaurantId, token: c1, purpose: 'card' },
       }),
     );
+  });
+});
+describe('operación autorizada por el servidor', () => {
+  it('escanear la tarjeta suma el sello sin más pasos', async () => {
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call.mock.calls.map(([input]) => input)).toEqual([
+      {
+        path: '/operator/scans',
+        body: { restaurant_id: restaurantId, token, purpose: 'card' },
+      },
+      {
+        path: '/operator/purchases',
+        body: { restaurant_id: restaurantId, token },
+      },
+    ]);
+    expect(screen.getByText('••• ••• 45 67')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Agregar sello' })).toBeNull();
     expect(
-      screen.getByText('Compra registrada. Se sumó un sello.'),
+      screen.getByRole('button', { name: 'Escanear otro cliente' }),
+    ).toBeEnabled();
+  });
+
+  it('si la tarjeta no admite compras no intenta sumar', async () => {
+    state.scan = scanResult({ allowed_actions: [] });
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(
+      await screen.findByText(/no permite operaciones en su estado actual/),
     ).toBeVisible();
+    expect(state.call).toHaveBeenCalledTimes(1);
   });
 
   it('el QR de canje exige confirmación y no ofrece sumar sellos', async () => {
@@ -161,7 +169,7 @@ describe('operación autorizada por el servidor', () => {
       body: { restaurant_id: restaurantId, token, purpose: 'reward' },
     });
     expect(
-      screen.queryByLabelText('Referencia única de venta'),
+      screen.queryByLabelText('Referencia del ticket (opcional)'),
     ).not.toBeInTheDocument();
     const confirm = screen.getByRole('checkbox');
     fireEvent.click(confirm);
@@ -176,9 +184,7 @@ describe('operación autorizada por el servidor', () => {
         body: { restaurant_id: restaurantId, token, confirm: true },
       }),
     );
-    expect(
-      screen.getByText('Premio entregado. El nuevo ciclo empieza en cero.'),
-    ).toBeVisible();
+    expect(screen.getByText('Premio canjeado: Un café')).toBeVisible();
   });
 
   it('prepara el enlace de WhatsApp sin afirmar que fue entregado', async () => {
@@ -217,5 +223,105 @@ describe('operación autorizada por el servidor', () => {
     );
     expect(await screen.findByText(/código válido/i)).toBeVisible();
     expect(state.call).not.toHaveBeenCalled();
+  });
+
+  it('con varias sucursales pregunta una vez y luego suma solo', async () => {
+    localStorage.removeItem('loyalty:last-location');
+    state.scan = scanResult({
+      locations: [
+        { id: 'l1', name: 'Centro' },
+        { id: 'l2', name: 'Norte' },
+      ],
+    });
+    const body = { restaurant_id: restaurantId, token, location_id: 'l1' };
+    const view = render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    const select = await screen.findByLabelText('Sucursal');
+    expect(state.call).toHaveBeenCalledTimes(1);
+    fireEvent.change(select, { target: { value: 'l1' } });
+    expect(localStorage.getItem('loyalty:last-location')).toBe('l1');
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar sello' }));
+    await waitFor(() =>
+      expect(state.call).toHaveBeenLastCalledWith({
+        path: '/operator/purchases',
+        body,
+      }),
+    );
+    view.unmount();
+    state.call.mockClear();
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call).toHaveBeenLastCalledWith({
+      path: '/operator/purchases',
+      body,
+    });
+    localStorage.removeItem('loyalty:last-location');
+  });
+
+  it('con una sola sucursal la usa sin preguntar', async () => {
+    state.scan = scanResult({ locations: [{ id: 'l1', name: 'Centro' }] });
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call).toHaveBeenLastCalledWith({
+      path: '/operator/purchases',
+      body: { restaurant_id: restaurantId, token, location_id: 'l1' },
+    });
+  });
+
+  async function failPurchase(code: string, message: string) {
+    state.call.mockImplementation(async (input: { path: string }) => {
+      if (input.path === '/operator/scans') return state.scan;
+      throw Object.assign(new Error(message), { code });
+    });
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+  }
+
+  it('muestra el tiempo de espera destacado', async () => {
+    await failPurchase('STAMP_COOLDOWN', 'Espera 3 h 59 min para otro sello.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Espera 3 h 59 min para otro sello.');
+    expect(state.call).toHaveBeenCalledTimes(2);
+  });
+
+  it('explica el QR vencido', async () => {
+    await failPurchase('CARD_QR_EXPIRED', 'Este QR ya venció.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este QR ya venció.',
+    );
+  });
+
+  it('un canje repetido dice que el premio ya fue usado', async () => {
+    state.scan = scanResult({
+      reward: {
+        id: 'reward',
+        description: 'Un café',
+        status: 'available',
+        voucher_token: token,
+      },
+      allowed_actions: ['redeem'],
+    });
+    state.call.mockImplementation(async (input: { path: string }) => {
+      if (input.path === '/operator/scans') return state.scan;
+      throw Object.assign(new Error('x'), { code: 'REWARD_ALREADY_REDEEMED' });
+    });
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmar entrega y reiniciar ciclo',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este premio ya fue usado.',
+    );
   });
 });
