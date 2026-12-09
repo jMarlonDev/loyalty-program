@@ -1,5 +1,7 @@
 # Desplegar el monolito TanStack Start
 
+> **Render es el destino elegido:** sigue [Publicar y operar en Render](render.md). Este documento describe el artefacto y otros hostings.
+
 ## Artefacto y entorno
 
 Node 24.18.1 y npm 12.1.0. Un proceso sirve React SSR, assets y API. Vite/TanStack Start produce el bundle y Nitro el servidor Node en `.output/server/index.mjs`. Versiones exactas en `package-lock.json`. Nitro 3 es una versión beta fijada; cualquier actualización debe repetir build y smoke de producción.
@@ -15,7 +17,7 @@ npm run env:check
 npm start
 ```
 
-`test:db` y `test:browser:db` necesitan Docker, levantan PostgreSQL17 temporal en loopback y lo retiran. No usan `DATABASE_URL` real. El harness del navegador usa un proveedor Auth local exclusivo de pruebas; la aplicación siempre usa el adaptador real Supabase.
+`test:db` y `test:browser:db` necesitan Docker, levantan PostgreSQL17 temporal en loopback y lo retiran. No usan `DATABASE_URL` real. El navegador prueba con cuentas locales (`AUTH_PROVIDER=local`); `-- --https` añade un proxy TLS como el de Render.
 
 ## Configuración
 
@@ -25,10 +27,12 @@ Copiar `.env.example` a `.env` solo si no existe. Las variables del host prevale
 
 | Variable | Uso |
 | --- | --- |
-| DATABASE_URL | PostgreSQL con migraciones 0000–0004; conexión solo servidor |
+| DATABASE_URL | PostgreSQL con las migraciones al día. En Supabase, «Session pooler» (5432): el modo transacción (6543) no admite `LISTEN` y se rechaza. TLS verificado automático |
+| DB_POOL_MAX | Conexiones por proceso (10 por defecto, mínimo 2) |
+| CLIENT_IP_HEADER | Cabecera con la IP real si el proxy la fija. En Render se usa `CF-Connecting-IP` sin configurarla |
 | APP_ORIGIN | Origen público exacto, HTTPS en producción; sin barra final ni path |
-| SUPABASE_URL | URL del proyecto Auth |
-| SUPABASE_PUBLISHABLE_KEY | Clave pública/anon para verificar y autenticar usuarios |
+| SUPABASE_URL | URL del proyecto Auth; solo con `AUTH_PROVIDER=supabase` |
+| SUPABASE_PUBLISHABLE_KEY | Clave pública/anon; solo con `AUTH_PROVIDER=supabase` |
 | CARD_TOKEN_ENCRYPTION_KEY | 32 bytes hex; mantenerla estable para tokens ya emitidos |
 | PORT / HOST | Puerto del host y escucha; 3000 / 0.0.0.0 por defecto |
 | CORS_ORIGINS | Consumidores externos explícitos; vacío para UI del mismo origen |
@@ -45,7 +49,7 @@ npm run migrate
 npm start
 ```
 
-`migrate` lee el entorno del host o `.env`; `generate` es local y no aplica cambios. No ejecutar migraciones en cada arranque ni usar schema push. La migración 0003 rechaza contabilidad histórica incompatible sin borrar datos. La 0004 retira el campo obsoleto restaurants.slug; revisar y autorizar su aplicación al destino antes del nuevo formulario. Si falla, conservar el servicio anterior y revisar el estado con el operador.
+`migrate` lee el entorno del host o `.env`; `generate` es local y no aplica cambios. En Render las aplica `npm run migrate:deploy` durante la compilación, con bloqueo y en una transacción. No ejecutar migraciones en cada arranque ni usar schema push. La migración 0003 rechaza contabilidad histórica incompatible sin borrar datos. La 0004 retira el campo obsoleto restaurants.slug; revisar y autorizar su aplicación al destino antes del nuevo formulario. Si falla, conservar el servicio anterior y revisar el estado con el operador.
 
 Docker:
 
