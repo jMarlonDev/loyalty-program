@@ -1,3 +1,4 @@
+import { clientAddress } from './client-address';
 import { createCustomerCookie } from './customer-cookie';
 import {
   cookieName,
@@ -56,12 +57,7 @@ export function createApiBridge(options: {
     // la IP LAN o el túnel). El backend compara con el origen canónico.
     if (sameOrigin(request, options.origin))
       headers.set('origin', options.origin);
-    // These properties come from the server adapter, never HTTP forwarding headers.
-    const incoming = request as Request & {
-      ip?: string;
-      context?: { clientAddress?: string };
-    };
-    const remoteAddress = incoming.context?.clientAddress ?? incoming.ip;
+    const remoteAddress = clientAddress(request);
     if (remoteAddress) headers.set('x-loyalty-client-address', remoteAddress);
     // srvx Request implements Web APIs without Undici's private fields. Build
     // from public properties instead of passing it to Undici's copy constructor.

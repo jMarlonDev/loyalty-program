@@ -15,16 +15,18 @@ export interface JoinData {
 export const loadJoinData = createServerFn({ method: 'GET' })
   .validator((code: string) => String(code).slice(0, 200))
   .handler(async ({ data: code }): Promise<JoinData> => {
-    const [{ getRequest }, { handleApi }, { hasCustomerCookie }] =
-      await Promise.all([
-        import('@tanstack/react-start/server'),
-        import('../server/runtime'),
-        import('../server/customer-cookie'),
-      ]);
-    const incoming = getRequest() as Request & {
-      ip?: string;
-      context?: { clientAddress?: string };
-    };
+    const [
+      { getRequest },
+      { handleApi },
+      { hasCustomerCookie },
+      { clientAddress },
+    ] = await Promise.all([
+      import('@tanstack/react-start/server'),
+      import('../server/runtime'),
+      import('../server/customer-cookie'),
+      import('../server/client-address'),
+    ]);
+    const incoming = getRequest();
     const hasSession = hasCustomerCookie(incoming);
     try {
       const response = await handleApi(
@@ -38,7 +40,7 @@ export const loadJoinData = createServerFn({ method: 'GET' })
           ),
           {
             context: {
-              clientAddress: incoming.context?.clientAddress ?? incoming.ip,
+              clientAddress: clientAddress(incoming),
             },
           },
         ),

@@ -1,6 +1,10 @@
 import { config as loadDotEnv } from 'dotenv';
 import { Pool } from 'pg';
 import { createApp } from '../../backend/src/app';
+import {
+  databaseConnection,
+  poolSize,
+} from '../../backend/src/infrastructure/database-connection';
 import { SupabaseIdentityProvider } from '../../backend/src/infrastructure/identity-provider';
 import { LocalAuthStore } from '../../backend/src/infrastructure/local-auth';
 
@@ -35,20 +39,25 @@ function createRuntime() {
   // Runtime only; no variables are serialized into the browser bundle.
   loadDotEnv({ path: ['.env', 'backend/.env'], quiet: true });
   let settings: ReturnType<typeof loadRuntimeConfig>;
+  let max: number;
   try {
     settings = loadRuntimeConfig(process.env);
-  } catch {
-    console.error('Invalid server configuration. Run npm run env:check.');
+    max = poolSize(process.env.DB_POOL_MAX);
+  } catch (error) {
+    // Estos mensajes nombran la variable, nunca su valor.
+    console.error(
+      `${error instanceof Error ? error.message : 'Invalid server configuration'}. Run npm run env:check.`,
+    );
     throw new RuntimeConfigurationError();
   }
   const development = isDevelopment(process.env);
   const pool = new Pool({
-    connectionString: settings.databaseUrl,
+    ...databaseConnection(settings.databaseUrl),
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
     statement_timeout: 5000,
     query_timeout: 6000,
-    max: 10,
+    max,
   });
   pool.on('error', () => console.error('Database connection unavailable'));
   const realtime = createRealtime({

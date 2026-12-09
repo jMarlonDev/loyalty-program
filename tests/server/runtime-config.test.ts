@@ -46,6 +46,20 @@ describe('STACK-001 configuración fullstack', () => {
       ).toThrow('APP_ORIGIN');
     },
   );
+  it('en Render usa la URL pública del servicio si no hay otra', () => {
+    const render = {
+      ...environment,
+      APP_ORIGIN: '',
+      RENDER_EXTERNAL_URL: 'https://loyalty.onrender.com',
+    };
+    expect(loadRuntimeConfig(render).origin).toBe(
+      'https://loyalty.onrender.com',
+    );
+    expect(
+      loadRuntimeConfig({ ...render, APP_ORIGIN: 'https://tarjetas.example' })
+        .origin,
+    ).toBe('https://tarjetas.example');
+  });
   it('requiere origen explícito y no lo deduce de Host', () => {
     expect(() => loadRuntimeConfig({ ...environment, APP_ORIGIN: '' })).toThrow(
       'APP_ORIGIN',

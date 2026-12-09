@@ -1,3 +1,5 @@
+import { isSupabaseHost } from './infrastructure/database-connection.js';
+
 export interface AppConfig {
   port: number;
   databaseUrl: string;
@@ -37,7 +39,15 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     throw new Error('Invalid configuration: PORT');
   }
   const databaseUrl = required(env, 'DATABASE_URL');
-  validUrl(databaseUrl, 'DATABASE_URL', ['postgres:', 'postgresql:']);
+  const database = validUrl(databaseUrl, 'DATABASE_URL', [
+    'postgres:',
+    'postgresql:',
+  ]);
+  // El modo transacción pierde LISTEN/NOTIFY: las tarjetas no se actualizarían.
+  if (isSupabaseHost(database.hostname) && database.port === '6543')
+    throw new Error(
+      'Invalid configuration: DATABASE_URL (en Supabase usa «Session pooler», puerto 5432; el 6543 no admite tiempo real)',
+    );
   const authProvider = env.AUTH_PROVIDER?.trim() || 'local';
   if (authProvider !== 'local' && authProvider !== 'supabase')
     throw new Error('Invalid configuration: AUTH_PROVIDER');
