@@ -1,0 +1,35 @@
+# Blueprint de Render: https://render.com/docs/blueprint-spec
+# Guía paso a paso: docs/render.md
+services:
+  - type: web
+    name: loyalty-program
+    runtime: node
+    # free se duerme tras 15 min sin visitas. Para clientes reales: 0.5c-512mb.
+    plan: free
+    # La misma zona que la base de Supabase (aws us-east-1). No se puede cambiar después.
+    region: virginia
+    branch: main
+    # Publica cada push a main solo si GitHub Actions termina en verde.
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev --ignore-scripts --no-audit --no-fund && npm run build:render
+    startCommand: node .output/server/index.mjs
+    # Exige configuración válida y base de datos accesible antes de recibir visitas.
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_VERSION
+        value: 24.18.1
+      - key: HOST
+        value: 0.0.0.0
+      - key: AUTH_PROVIDER
+        value: local
+      # El Session pooler de Supabase admite 15 conexiones y durante un despliegue
+      # conviven dos versiones: 6 + 6 + la de migración.
+      - key: DB_POOL_MAX
+        value: "6"
+      # Render pide estos dos valores al crear el servicio. No se guardan en git.
+      - key: DATABASE_URL
+        sync: false
+      - key: CARD_TOKEN_ENCRYPTION_KEY
+        sync: false
+      # Con dominio propio, añade APP_ORIGIN=https://tu-dominio en el panel.
+      # Sin él se usa la URL https://….onrender.com que asigna Render.
