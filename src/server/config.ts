@@ -12,7 +12,10 @@ export function isDevelopment(env: NodeJS.ProcessEnv) {
 
 export function readAppOrigin(env: NodeJS.ProcessEnv) {
   // D-08: PUBLIC_URL (p. ej. la URL HTTPS de mkcert o del túnel) tiene prioridad.
-  const value = env.PUBLIC_URL?.trim() ? env.PUBLIC_URL : env.APP_ORIGIN;
+  // RENDER_EXTERNAL_URL la define Render (https://<servicio>.onrender.com).
+  const value = [env.PUBLIC_URL, env.APP_ORIGIN, env.RENDER_EXTERNAL_URL].find(
+    (candidate) => candidate?.trim(),
+  );
   return parseAppOrigin(value, {
     allowPrivateHttp: env.NODE_ENV === 'development',
   });

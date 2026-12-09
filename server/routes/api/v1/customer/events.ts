@@ -2,6 +2,7 @@ import { defineWebSocketHandler } from 'nitro';
 import type { CustomerEventPrincipal } from '../../../../../src/server/customer-events';
 import {
   customerEventsGateway,
+  forgetCustomer,
   upgradeCustomerEvents,
 } from '../../../../../src/server/runtime';
 
@@ -19,9 +20,9 @@ export default defineWebSocketHandler({
     void customerEventsGateway().message(peer.id, message.text());
   },
   close(peer) {
-    void customerEventsGateway().disconnect(peer.id);
+    void forgetCustomer(peer.id);
   },
   error(peer) {
-    void customerEventsGateway().disconnect(peer.id);
+    void forgetCustomer(peer.id);
   },
 });

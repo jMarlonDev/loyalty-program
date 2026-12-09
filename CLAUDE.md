@@ -35,6 +35,7 @@ Negocio: `restaurants`, `locations` (sucursales), `loyalty_programs`. Personal: 
 - `npm run seed` (opcional, datos de ejemplo; imprime los accesos). La base local empieza vacía: las cuentas se crean desde la app (`PRUEBAS.md`)
 - `npm run check` (lint + tipos + unit) · `npm run test:db -- --sequence.shuffle` (PostgreSQL temporal en Docker)
 - `npm run build` · `npm run generate` (Drizzle) · `npm run db:check` · `npm run test:browser:production`
+- `npm run build:render` (env:check + build + migraciones; lo ejecuta Render) · `npm run migrate:deploy -- --check` (solo lee lo pendiente)
 - No usar `drizzle push`, no apuntar los tests al `.env` real y no migrar remoto sin autorización.
 
 ## Git
@@ -50,7 +51,8 @@ Remoto SSH `git@github.com:jMarlonDev/loyalty-program.git`. `main` ← `develop`
 - **BRANCH** (`feat/sucursales-invitaciones`): 578 tests DB, 256 UI/servidor y 271 unit.
 - **SELLOS** (`feat/sellos-cooldown`): 592 tests DB, 263 UI/servidor y 271 unit.
 - **LOGIN-QR-MOVIL** (`fix/login-qr-movil`): origen LAN/túnel en dev, errores de login y redirección por rol; seed local; celular y código manual en join-staff; «Sucursal principal» al crear el negocio; QR de inscripción imprimible; `parseCardScan` acepta tokens c1 de 50 chars con cualquier host; móvil (44 px, inputs, escáner con HTTPS/reintento). 595 tests DB y 270 UI/servidor y 271 unit backend.
-- **FLUJO-RAPIDO** (`feat/flujo-rapido`, sobre `fix/login-qr-movil`): `/join` con datos del servidor (`src/lib/join-data.ts`) y formulario directo; escaneo = sello; invitación por QR/enlace en Empleados; `/join-staff` pide confirmar si ya hay sesión; assets en gzip/brotli; `/join` y `/cards` no consultan la sesión del personal. `npm run migrate` usa el `.env` raíz (antes `drizzle-kit` tomaba `backend/.env`, remoto). 595 tests DB, 273 UI/servidor y 271 unit. `tests/browser` sigue desactualizado desde BRANCH.
+- **FLUJO-RAPIDO** (`feat/flujo-rapido`, sobre `fix/login-qr-movil`): `/join` con datos del servidor (`src/lib/join-data.ts`) y formulario directo; escaneo = sello; invitación por QR/enlace en Empleados; `/join-staff` pide confirmar si ya hay sesión; assets en gzip/brotli; `/join` y `/cards` no consultan la sesión del personal. `npm run migrate` usa el `.env` raíz (antes `drizzle-kit` tomaba `backend/.env`, remoto). 595 tests DB, 273 UI/servidor y 271 unit.
+- **RENDER** (`feat/render-deploy`, 2026-12-09): producción en Render (free, virginia) con `render.yaml` y Supabase por Session pooler 5432 (6543 rechazado: pierde LISTEN). Guía `docs/render.md`. Push a `main` = publicación cuando el CI está en verde; la compilación aplica las migraciones (`backend/scripts/migrate-deploy.ts`), que deben ser compatibles con la versión anterior. IP real por `CF-Connecting-IP` (`src/server/client-address.ts`), TLS verificado con la CA de Supabase, origen por `RENDER_EXTERNAL_URL`. `runtime.ts` se empaqueta dos veces: el runtime se comparte por `globalThis`. `tests/browser` reescrito con cuentas locales y proxy TLS/WSS (`npm run test:browser:production -- --https`). 602 tests DB, 280 UI/servidor y 276 unit.
 - **Fase 1 (lógica)** pendiente: sucursales/empleados/invitaciones renovables, cooldown 4 h, ticket opcional, reset a 0 + premios múltiples, tests de integración por regla.
 - **Fase 2 (QR/tiempo real)** pendiente: HMAC rotativo, QR de premio en la app, WS.
 - **Fase 3 (UI mobile-first)** pendiente: solo con la fase 1 en verde. PWA, botón dev «Agregar sello».

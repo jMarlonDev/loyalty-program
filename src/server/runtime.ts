@@ -1,6 +1,10 @@
 import { config as loadDotEnv } from 'dotenv';
 import { Pool } from 'pg';
 import { createApp } from '../../backend/src/app';
+import {
+  databaseConnection,
+  poolSize,
+} from '../../backend/src/infrastructure/database-connection';
 import { SupabaseIdentityProvider } from '../../backend/src/infrastructure/identity-provider';
 import { LocalAuthStore } from '../../backend/src/infrastructure/local-auth';
 
@@ -13,7 +17,16 @@ import { createRealtime } from './realtime';
 import { createSessionHandler, safeNext } from './session';
 import { createSupabaseAuth } from './supabase-auth';
 
-let runtime: ReturnType<typeof createRuntime> | undefined;
+/**
+ * El build empaqueta este módulo dos veces: con las páginas y con la ruta
+ * WebSocket. Ambas copias comparten el proceso, así que comparten runtime; si no,
+ * cada una abriría su pool y su LISTEN, y al apagar solo se cerraría uno.
+ * En desarrollo cada recarga del módulo crea el suyo con el código nuevo.
+ */
+type Runtime = ReturnType<typeof createRuntime>;
+const shared: { loyaltyRuntime?: Runtime } = import.meta.env.PROD
+  ? (globalThis as { loyaltyRuntime?: Runtime })
+  : {};
 class RuntimeConfigurationError extends Error {}
 const liveness = createBaseApp({
   checkDatabase: async () => {
@@ -35,20 +48,25 @@ function createRuntime() {
   // Runtime only; no variables are serialized into the browser bundle.
   loadDotEnv({ path: ['.env', 'backend/.env'], quiet: true });
   let settings: ReturnType<typeof loadRuntimeConfig>;
+  let max: number;
   try {
     settings = loadRuntimeConfig(process.env);
-  } catch {
-    console.error('Invalid server configuration. Run npm run env:check.');
+    max = poolSize(process.env.DB_POOL_MAX);
+  } catch (error) {
+    // Estos mensajes nombran la variable, nunca su valor.
+    console.error(
+      `${error instanceof Error ? error.message : 'Invalid server configuration'}. Run npm run env:check.`,
+    );
     throw new RuntimeConfigurationError();
   }
   const development = isDevelopment(process.env);
   const pool = new Pool({
-    connectionString: settings.databaseUrl,
+    ...databaseConnection(settings.databaseUrl),
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
     statement_timeout: 5000,
     query_timeout: 6000,
-    max: 10,
+    max,
   });
   pool.on('error', () => console.error('Database connection unavailable'));
   const realtime = createRealtime({
@@ -103,19 +121,33 @@ function createRuntime() {
 }
 
 export async function closeRuntime() {
-  const current = runtime;
-  runtime = undefined;
+  const current = shared.loyaltyRuntime;
+  shared.loyaltyRuntime = undefined;
   await current?.close();
 }
 
 export async function upgradeCustomerEvents(request: Request) {
-  runtime ??= createRuntime();
-  return runtime.realtime.gateway.upgrade(request);
+  shared.loyaltyRuntime ??= createRuntime();
+  return shared.loyaltyRuntime.realtime.gateway.upgrade(request);
+}
+
+/**
+ * Cierra los WebSocket al apagar. El servidor HTTP espera a que terminen, y
+ * `closeRuntime` solo corre después: sin esto el proceso no acabaría nunca.
+ */
+export async function disconnectCustomers() {
+  await shared.loyaltyRuntime?.realtime.gateway.close();
+}
+
+/** Una conexión puede cerrarse cuando el servidor ya se está apagando. */
+export async function forgetCustomer(peerId: string) {
+  await shared.loyaltyRuntime?.realtime.gateway.disconnect(peerId);
 }
 
 export function customerEventsGateway() {
-  if (!runtime) throw new Error('Realtime runtime is not initialized');
-  return runtime.realtime.gateway;
+  if (!shared.loyaltyRuntime)
+    throw new Error('Realtime runtime is not initialized');
+  return shared.loyaltyRuntime.realtime.gateway;
 }
 
 export async function handleApi(request: Request): Promise<Response> {
@@ -129,7 +161,8 @@ export async function handleApi(request: Request): Promise<Response> {
   if (new URL(request.url).pathname === '/health')
     return liveness.fetch(request);
   try {
-    runtime ??= createRuntime();
+    shared.loyaltyRuntime ??= createRuntime();
+    const runtime = shared.loyaltyRuntime;
     return await (new URL(request.url).pathname.startsWith('/api/session')
       ? runtime.session(request)
       : runtime.api(request));

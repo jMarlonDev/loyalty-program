@@ -22,4 +22,5 @@ jobs:
       - run: npm run generate && git diff --exit-code -- backend/drizzle
       - run: npm run test:db
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser:db
+      # El build de producción tras un proxy TLS, como en Render.
+      - run: npm run test:browser:production -- --https

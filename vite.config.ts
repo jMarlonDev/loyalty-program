@@ -53,6 +53,20 @@ export default defineConfig({
       features: { websocket: true },
       // gzip y brotli precalculados: el celular descarga ~1/4 del tamaño.
       compressPublicAssets: { gzip: true, brotli: true },
+      // La API añade las suyas en operations.ts. La cámara solo para esta app.
+      routeRules: {
+        '/**': {
+          headers: {
+            'Strict-Transport-Security': 'max-age=15552000',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'SAMEORIGIN',
+            'Referrer-Policy': 'strict-origin-when-cross-origin',
+            'Permissions-Policy':
+              'camera=(self), microphone=(), geolocation=()',
+          },
+        },
+        '/api/**': { headers: { 'Referrer-Policy': 'no-referrer' } },
+      },
     }),
     react(),
   ],

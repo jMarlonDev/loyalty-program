@@ -79,9 +79,13 @@ npm run db:check
 npm run generate
 ```
 
-`check` incluye formato, tipos y tests de UI/sesión/tooling/unidad. `test:db` ejecuta las suites con PostgreSQL17 temporal. `test:browser:db` levanta DB temporal, proveedor Auth exclusivo de tests y aplicación Start; necesita Docker y Chromium. Ambos retiran sus recursos. El proveedor simulado de tests no sustituye validar Google y correo reales. No se usa la BD del `.env` en pruebas. `--https` genera un certificado temporal y un proxy TLS en loopback; comprueba cookies Secure y QR HTTPS sin publicar datos ni instalar una dependencia de producción. No acredita DNS/TLS público ni cámara física.
+`check` incluye formato, tipos y tests de UI/sesión/tooling/unidad. `test:db` ejecuta las suites con PostgreSQL17 temporal. `test:browser:db` levanta DB temporal y la aplicación con cuentas locales; necesita Docker y Chromium. Ambos retiran sus recursos. No se usa la BD del `.env` en pruebas. `--https` genera un certificado temporal y un proxy TLS en loopback; comprueba cookies Secure y QR HTTPS sin publicar datos ni instalar una dependencia de producción. No acredita DNS/TLS público ni cámara física.
 
 ## Desplegar
+
+En producción se usa **Render con la base de Supabase**: [guía paso a paso](docs/render.md). Cada push a `main` se publica cuando el CI termina en verde.
+
+Para otro hosting:
 
 ```sh
 npm run build
@@ -89,7 +93,7 @@ npm run migrate  # modifica DATABASE_URL: revisar destino e historial antes
 npm start
 ```
 
-`npm start` ejecuta `.output/server/index.mjs`; Dockerfile incluye build, job de migración explícito y runner no privilegiado. [Guía de despliegue](docs/deployment.md): variables, Docker, Supabase Auth, salud, verificación y límites. La aplicación no migra la base automáticamente al arrancar.
+`npm start` ejecuta `.output/server/index.mjs`; Dockerfile incluye build, job de migración explícito y runner no privilegiado. [Guía de despliegue](docs/deployment.md): variables, Docker, Supabase Auth, salud, verificación y límites. La aplicación no migra al arrancar; en Render lo hace la compilación.
 
 ## Negocio y coordinación
 
