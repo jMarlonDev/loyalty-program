@@ -65,6 +65,7 @@ export default defineConfig({
               'camera=(self), microphone=(), geolocation=()',
           },
         },
+        '/api/**': { headers: { 'Referrer-Policy': 'no-referrer' } },
       },
     }),
     react(),
