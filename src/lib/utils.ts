@@ -1,7 +1,8 @@
 import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  // Las clases propias (`button`, `input`) no compiten entre sí: no hace falta
+  // tailwind-merge, que pesaba más que toda la pantalla del cliente.
+  return clsx(inputs);
 }
 export const formatDate = (date: string | undefined) =>
   date

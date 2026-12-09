@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { isDevelopment } from './config';
 export interface PublicUser {
   id: string;
   email: string;
@@ -88,13 +89,13 @@ function allowedOrigins(request: Request, origin: string): string[] {
     if (trimmed) allowed.add(trimmed);
   }
   // Solo en desarrollo: permitir entrar desde la IP LAN o un túnel (Host de la petición).
-  if (process.env.NODE_ENV === 'development') {
+  if (isDevelopment(process.env)) {
     const host =
       request.headers.get('x-forwarded-host') ?? request.headers.get('host');
     if (host && /^[A-Za-z0-9.:\-[\]]+$/.test(host)) {
       const proto =
         request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ??
-        new URL(request.url).protocol.replace(':', '');
+        new URL(request.url).protocol.replace(':', '').replace(/^ws/, 'http');
       allowed.add(`${proto}://${host}`);
     }
   }

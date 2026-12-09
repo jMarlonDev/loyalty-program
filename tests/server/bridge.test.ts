@@ -28,6 +28,41 @@ describe('AUTH-04 API cookie bridge', () => {
       cookie: null,
     });
   });
+  it('en la red local entrega al backend el origen canónico, pero no uno ajeno', async () => {
+    const fetch = vi.fn(async (request: Request) =>
+      Response.json({ origin: request.headers.get('origin') }),
+    );
+    const handle = createApiBridge({
+      app: { fetch },
+      origin: 'http://192.168.1.5:3000',
+      development: true,
+    });
+    const send = async (origin: string) =>
+      (
+        await handle(
+          new Request('http://localhost:3000/api/v1/customer/enrollments', {
+            method: 'POST',
+            headers: { origin, host: 'localhost:3000' },
+            body: '{}',
+          }),
+        )
+      ).json();
+    vi.stubEnv('NODE_ENV', 'development');
+    try {
+      expect(await send('http://localhost:3000')).toEqual({
+        origin: 'http://192.168.1.5:3000',
+      });
+      expect(await send('http://evil.test')).toEqual({
+        origin: 'http://evil.test',
+      });
+      vi.stubEnv('NODE_ENV', 'production');
+      expect(await send('http://localhost:3000')).toEqual({
+        origin: 'http://localhost:3000',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('rechaza mutación cross-origin antes de negocio', async () => {
     app.fetch.mockClear();
     const handle = createApiBridge({ app, origin: 'https://loyalty.test' });

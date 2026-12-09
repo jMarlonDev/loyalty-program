@@ -9,6 +9,13 @@ function isSessionToken(value: string): boolean {
   );
 }
 
+/** Solo indica si el navegador envía una sesión; no la valida. */
+export function hasCustomerCookie(request: Request): boolean {
+  return /(?:^|;\s*)(?:__Host-loyalty_customer|loyalty_customer_dev)=[^;]/.test(
+    request.headers.get('cookie') ?? '',
+  );
+}
+
 /** Transport only: identity, hashing, expiry and revocation live on the server. */
 export function createCustomerCookie(options: {
   origin: string;

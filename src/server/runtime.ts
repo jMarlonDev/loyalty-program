@@ -3,10 +3,10 @@ import { Pool } from 'pg';
 import { createApp } from '../../backend/src/app';
 import { SupabaseIdentityProvider } from '../../backend/src/infrastructure/identity-provider';
 import { LocalAuthStore } from '../../backend/src/infrastructure/local-auth';
-import { PgNextRepository } from '../../backend/src/infrastructure/next-repository';
+
 import { createBaseApp } from '../../backend/src/presentation/http/base-app';
 import { createApiBridge } from './bridge';
-import { loadRuntimeConfig } from './config';
+import { isDevelopment, loadRuntimeConfig } from './config';
 import { createLocalSessionAuth } from './local-session-auth';
 import { publicConfig } from './public-config';
 import { createRealtime } from './realtime';
@@ -41,7 +41,7 @@ function createRuntime() {
     console.error('Invalid server configuration. Run npm run env:check.');
     throw new RuntimeConfigurationError();
   }
-  const development = process.env.NODE_ENV !== 'production';
+  const development = isDevelopment(process.env);
   const pool = new Pool({
     connectionString: settings.databaseUrl,
     connectionTimeoutMillis: 5000,

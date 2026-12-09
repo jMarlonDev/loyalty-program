@@ -51,6 +51,8 @@ export default defineConfig({
       plugins: ['./src/server/nitro-close.ts'],
       serverDir: './server',
       features: { websocket: true },
+      // gzip y brotli precalculados: el celular descarga ~1/4 del tamaño.
+      compressPublicAssets: { gzip: true, brotli: true },
     }),
     react(),
   ],

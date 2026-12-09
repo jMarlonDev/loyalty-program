@@ -29,7 +29,11 @@ export function createLocalSessionAuth(store: LocalAuthStore): SessionAuth {
     login: (email, password) => mapped(() => store.login(email, password)),
     signup: (email, password, fullName) =>
       mapped(() => store.signup(email, password, fullName)),
-    user: (access) => mapped(() => store.user(access)),
+    // La cuenta local ya es el perfil: el navegador se ahorra consultarlo.
+    user: async (access) => ({
+      ...(await mapped(() => store.user(access))),
+      profile_ready: true,
+    }),
     refresh: (refresh) => mapped(() => store.refresh(refresh)),
     logout: (access) => mapped(() => store.logout(access)),
     updatePassword: (access, password) =>

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadRuntimeConfig } from '../../src/server/config';
 
@@ -68,5 +69,22 @@ describe('STACK-001 configuración fullstack', () => {
         APP_ORIGIN: 'https://loyalty.example',
       }).origin,
     ).toBe('https://loyalty.example');
+  });
+});
+
+describe('modo desarrollo en la versión compilada', () => {
+  it('el servidor no usa process.env.NODE_ENV literal: el build lo fija en producción', () => {
+    const literal = /process\.env\.NODE_ENV/;
+    const offenders = readdirSync('src/server')
+      .filter((file) => file.endsWith('.ts'))
+      .filter((file) =>
+        literal.test(
+          readFileSync(`src/server/${file}`, 'utf8').replace(
+            /\/\*[\s\S]*?\*\/|\/\/.*$/gm,
+            '',
+          ),
+        ),
+      );
+    expect(offenders).toEqual([]);
   });
 });
