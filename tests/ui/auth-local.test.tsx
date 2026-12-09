@@ -48,11 +48,15 @@ describe('AUTH-LOCAL-001 acceso local', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Google' })).toBeNull();
     expect(screen.queryByText('Olvidé mi contraseña')).toBeNull();
+    // El cliente no tiene cuenta: no se le ofrece «Mis tarjetas» al entrar.
+    expect(screen.queryByRole('button', { name: 'Mis tarjetas' })).toBeNull();
   });
   it('con supabase mantiene Google y recuperación', async () => {
     config('supabase');
     render(<AuthPage />);
-    expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Google' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Olvidé mi contraseña')).toBeInTheDocument();
   });
   it('muestra el error de credenciales y el de límite de intentos', async () => {

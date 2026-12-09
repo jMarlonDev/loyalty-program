@@ -14,6 +14,8 @@ export interface AuthUser {
   email: string;
   full_name?: string;
   must_change_password?: boolean;
+  /** El servidor confirma que el perfil existe (cuentas locales). */
+  profile_ready?: boolean;
 }
 interface SessionResult {
   user: AuthUser | null;
@@ -42,6 +44,7 @@ let sessionVersion = 0;
 const SESSION_ENDED = 'loyalty:session-ended';
 const SESSION_CHANNEL = 'loyalty-session';
 const RENEW_INTERVAL = 4 * 60_000;
+const customerPath = /^\/(?:join|cards)(?:\/|$)/;
 class SessionActionError extends Error {
   constructor(
     public readonly status: number,
@@ -153,6 +156,7 @@ export async function authFetch(
   return retried;
 }
 async function ensureProfile(user: AuthUser) {
+  if (user.profile_ready) return;
   const current = await authFetch('/api/v1/me');
   if (current.status === 404) {
     const result = await authFetch('/api/v1/profiles', {
@@ -249,6 +253,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const reload = useCallback(() => restore(), [restore]);
   useEffect(() => {
+    // Las páginas del cliente no usan la cuenta del personal: sin estas
+    // peticiones el QR del local abre antes en el celular.
+    if (customerPath.test(window.location.pathname)) {
+      setLoading(false);
+      return;
+    }
     let timer: ReturnType<typeof setTimeout>;
     let disposed = false;
     const schedule = () => {

@@ -101,7 +101,7 @@ describe('entrada manual', () => {
     expect(input).toHaveAttribute('spellcheck', 'false');
     fireEvent.change(input, { target: { value: c1 } });
     expect(screen.getByLabelText('Tipo de código')).toHaveValue('card');
-    fireEvent.click(screen.getByRole('button', { name: /Abrir tarjeta/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Usar código/ }));
     await waitFor(() =>
       expect(state.call).toHaveBeenCalledWith({
         path: '/operator/scans',
@@ -111,47 +111,37 @@ describe('entrada manual', () => {
   });
 });
 describe('operación autorizada por el servidor', () => {
-  it('abre el código escaneado sin sumar sellos ni pedir sucursal', async () => {
+  it('escanear la tarjeta suma el sello sin más pasos', async () => {
     render(
       <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
     );
-    expect(
-      await screen.findByLabelText('Referencia del ticket (opcional)'),
-    ).toBeVisible();
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call.mock.calls.map(([input]) => input)).toEqual([
+      {
+        path: '/operator/scans',
+        body: { restaurant_id: restaurantId, token, purpose: 'card' },
+      },
+      {
+        path: '/operator/purchases',
+        body: { restaurant_id: restaurantId, token },
+      },
+    ]);
     expect(screen.getByText('••• ••• 45 67')).toBeVisible();
-    expect(screen.queryByText(/Sucursal/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Revertir/ })).toBeNull();
-    expect(state.call).toHaveBeenCalledTimes(1);
-    expect(state.call).toHaveBeenCalledWith({
-      path: '/operator/scans',
-      body: { restaurant_id: restaurantId, token, purpose: 'card' },
-    });
+    expect(screen.queryByRole('button', { name: 'Agregar sello' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Escanear otro cliente' }),
+    ).toBeEnabled();
   });
 
-  it('registra una compra con referencia única y +1 fijo', async () => {
+  it('si la tarjeta no admite compras no intenta sumar', async () => {
+    state.scan = scanResult({ allowed_actions: [] });
     render(
       <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
     );
-    fireEvent.change(
-      await screen.findByLabelText('Referencia del ticket (opcional)'),
-      { target: { value: 'FACT-9001' } },
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Registrar compra · +1 sello' }),
-    );
-    await waitFor(() =>
-      expect(state.call).toHaveBeenCalledWith({
-        path: '/operator/purchases',
-        body: {
-          restaurant_id: restaurantId,
-          token,
-          sale_reference: 'FACT-9001',
-        },
-      }),
-    );
     expect(
-      screen.getByText('Compra registrada. Se sumó un sello.'),
+      await screen.findByText(/no permite operaciones en su estado actual/),
     ).toBeVisible();
+    expect(state.call).toHaveBeenCalledTimes(1);
   });
 
   it('el QR de canje exige confirmación y no ofrece sumar sellos', async () => {
@@ -235,64 +225,52 @@ describe('operación autorizada por el servidor', () => {
     expect(state.call).not.toHaveBeenCalled();
   });
 
-  it('permite elegir sucursal y la envía en la compra', async () => {
-    localStorage.setItem('loyalty:last-location', 'l2');
+  it('con varias sucursales pregunta una vez y luego suma solo', async () => {
+    localStorage.removeItem('loyalty:last-location');
     state.scan = scanResult({
       locations: [
         { id: 'l1', name: 'Centro' },
         { id: 'l2', name: 'Norte' },
       ],
     });
-    render(
+    const body = { restaurant_id: restaurantId, token, location_id: 'l1' };
+    const view = render(
       <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
     );
     const select = await screen.findByLabelText('Sucursal');
-    expect(select).toHaveValue('l2');
+    expect(state.call).toHaveBeenCalledTimes(1);
     fireEvent.change(select, { target: { value: 'l1' } });
     expect(localStorage.getItem('loyalty:last-location')).toBe('l1');
-    fireEvent.change(
-      screen.getByLabelText('Referencia del ticket (opcional)'),
-      {
-        target: { value: 'FACT-1' },
-      },
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Registrar compra/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar sello' }));
     await waitFor(() =>
-      expect(state.call).toHaveBeenCalledWith({
+      expect(state.call).toHaveBeenLastCalledWith({
         path: '/operator/purchases',
-        body: {
-          restaurant_id: restaurantId,
-          token,
-          sale_reference: 'FACT-1',
-          location_id: 'l1',
-        },
+        body,
       }),
     );
+    view.unmount();
+    state.call.mockClear();
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call).toHaveBeenLastCalledWith({
+      path: '/operator/purchases',
+      body,
+    });
+    localStorage.removeItem('loyalty:last-location');
   });
 
-  it('muestra como texto la única sucursal', async () => {
+  it('con una sola sucursal la usa sin preguntar', async () => {
     state.scan = scanResult({ locations: [{ id: 'l1', name: 'Centro' }] });
     render(
       <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
     );
-    expect(await screen.findByText('Sucursal: Centro')).toBeVisible();
-    expect(screen.queryByRole('combobox', { name: 'Sucursal' })).toBeNull();
-  });
-
-  it('la referencia es opcional y no se envía vacía', async () => {
-    render(
-      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
-    );
-    await screen.findByLabelText('Referencia del ticket (opcional)');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Registrar compra · +1 sello' }),
-    );
-    await waitFor(() =>
-      expect(state.call).toHaveBeenCalledWith({
-        path: '/operator/purchases',
-        body: { restaurant_id: restaurantId, token },
-      }),
-    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(state.call).toHaveBeenLastCalledWith({
+      path: '/operator/purchases',
+      body: { restaurant_id: restaurantId, token, location_id: 'l1' },
+    });
   });
 
   async function failPurchase(code: string, message: string) {
@@ -302,11 +280,6 @@ describe('operación autorizada por el servidor', () => {
     });
     render(
       <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
-    );
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Registrar compra · +1 sello',
-      }),
     );
   }
 

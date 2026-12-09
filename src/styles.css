@@ -2017,3 +2017,25 @@ textarea {
     width: 100%;
   }
 }
+
+/* Iconos en línea con su título y separación de las pantallas de escaneo. */
+:is(h2, h3) > svg {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+.entity-row.stack {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.entity-row.stack > .button {
+  align-self: flex-start;
+}
+.enrollment-copy > :is(form, .stack) {
+  margin-top: 1.5rem;
+}
+.enrollment-copy h1 {
+  font-size: clamp(2rem, 8vw, 3.25rem);
+}
+.notice + .operations-layout {
+  margin-top: 1rem;
+}

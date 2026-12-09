@@ -1,4 +1,4 @@
-import { Check, Copy, UserPlus, UserRound, Users } from 'lucide-react';
+import { Check, Copy, QrCode, UserPlus, UserRound, Users } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import {
   Empty,
@@ -7,10 +7,12 @@ import {
   Loading,
   PageTitle,
 } from '../components/common';
+import { ShareQr } from '../components/loyalty-card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useAction, useResource } from '../lib/api';
-import type { Branch, StaffMember } from '../lib/types';
+import type { Branch, BranchInvitationIssued, StaffMember } from '../lib/types';
+import { formatDate } from '../lib/utils';
 
 function BranchChecks({
   branches,
@@ -44,6 +46,79 @@ function BranchChecks({
   );
 }
 
+/** El empleado escanea el QR o abre el enlace, crea su cuenta y queda listo. */
+function InviteStaff({ base, branches }: { base: string; branches: Branch[] }) {
+  const issue = useAction<BranchInvitationIssued>();
+  const [branchId, setBranchId] = useState('');
+  const [shown, setShown] = useState<BranchInvitationIssued | null>(null);
+  const target = branchId || branches[0]?.id;
+  async function invite(event: FormEvent) {
+    event.preventDefault();
+    if (!target) return;
+    try {
+      setShown(
+        await issue.mutateAsync({
+          path: `${base}/branches/${target}/invitations`,
+          body: { expires_in_hours: 24, max_uses: 1 },
+        }),
+      );
+    } catch {}
+  }
+  return (
+    <section className="panel stack">
+      <h2>
+        <QrCode size={20} /> Invitar con QR o enlace
+      </h2>
+      <p className="field-hint">
+        Tu empleado escanea el QR o abre el enlace en su navegador, crea su
+        cuenta y ya puede escanear clientes.
+      </p>
+      <form className="stack" onSubmit={(event) => void invite(event)}>
+        {branches.length > 1 && (
+          <Field label="Sucursal de la invitación">
+            {(id) => (
+              <select
+                id={id}
+                className="input"
+                value={target}
+                onChange={(event) => setBranchId(event.target.value)}
+              >
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        <ErrorNotice error={issue.error} />
+        <Button disabled={issue.isPending || !target} type="submit">
+          <UserPlus size={17} />
+          {issue.isPending
+            ? 'Generando…'
+            : shown
+              ? 'Generar otra invitación'
+              : 'Generar invitación'}
+        </Button>
+      </form>
+      {shown && (
+        <>
+          <ShareQr
+            value={shown.url}
+            size={240}
+            title="QR de invitación"
+            description={`Para ${shown.location_name}. Sirve para una persona y vence el ${formatDate(shown.expires_at)}.`}
+          />
+          <p className="field-hint">
+            No lo abras en este navegador: aquí está tu cuenta de administrador.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function StaffPanel({ restaurantId }: { restaurantId: string }) {
   const base = `/restaurants/${restaurantId}`;
   const staff = useResource<StaffMember[]>(`${base}/staff`);
@@ -71,7 +146,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!picked.length) return;
+    if (!selected.length) return;
     try {
       const result = await create.mutateAsync({
         path: `${base}/staff`,
@@ -79,7 +154,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
           email: email.trim(),
           full_name: name.trim(),
           ...(phone.trim() ? { phone: phone.trim() } : {}),
-          location_ids: picked,
+          location_ids: selected,
         },
       });
       setCreated({
@@ -105,15 +180,18 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
   }
 
   const branchList = branches.data ?? [];
+  // Con una sola sucursal no hay nada que elegir.
+  const selected = branchList.length === 1 ? [branchList[0].id] : picked;
   return (
     <>
       <PageTitle
         title="Empleados"
         description="Los empleados solo escanean y operan en las sucursales que les asignes."
       />
+      <InviteStaff base={base} branches={branchList} />
       <form className="panel stack" onSubmit={(event) => void submit(event)}>
         <h2>
-          <UserPlus size={20} /> Crear empleado manualmente
+          <UserPlus size={20} /> O créalo tú
         </h2>
         <Field label="Nombre">
           {(id) => (
@@ -156,7 +234,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
         </Field>
         {branches.isLoading ? (
           <Loading />
-        ) : branchList.length ? (
+        ) : branchList.length === 1 ? null : branchList.length ? (
           <BranchChecks
             branches={branchList}
             selected={picked}
@@ -166,7 +244,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
           <p className="notice">Primero crea una sucursal.</p>
         )}
         <ErrorNotice error={create.error || branches.error} />
-        <Button disabled={create.isPending || !picked.length} type="submit">
+        <Button disabled={create.isPending || !selected.length} type="submit">
           {create.isPending ? 'Creando…' : 'Crear empleado'}
         </Button>
       </form>
@@ -211,7 +289,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
         {staff.isLoading && <Loading />}
         {!staff.isLoading && !staff.error && !staff.data?.length && (
           <Empty title="Aún no hay empleados">
-            Créalos aquí o invítalos con el QR de una sucursal.
+            Invítalos con un QR o créalos aquí.
           </Empty>
         )}
         <div className="entity-list">

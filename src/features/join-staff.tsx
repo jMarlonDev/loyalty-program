@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { AccountSession } from '../components/account-session';
 import { Brand, ErrorNotice, Field, Loading } from '../components/common';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -49,6 +50,9 @@ export function JoinStaffPage() {
     restaurant_name: string;
     location_name: string;
   } | null>(null);
+  // Solo se une sola la cuenta que entra desde este formulario. Con una sesión
+  // previa (p. ej. el admin probando su enlace) hay que confirmarlo.
+  const [confirmed, setConfirmed] = useState(false);
   const started = useRef(false);
   const accepted = useRef(false);
 
@@ -93,7 +97,8 @@ export function JoinStaffPage() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: el celular se lee una vez al aceptar
   useEffect(() => {
-    if (!auth.user || !token || !preview || accepted.current) return;
+    if (!auth.user || !confirmed || !token || !preview || accepted.current)
+      return;
     accepted.current = true;
     setAccepting(true);
     api<{
@@ -114,7 +119,7 @@ export function JoinStaffPage() {
       })
       .catch((failure) => setError(failure))
       .finally(() => setAccepting(false));
-  }, [auth.user, token, preview]);
+  }, [auth.user, confirmed, token, preview]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -132,11 +137,13 @@ export function JoinStaffPage() {
       return;
     }
     setBusy(true);
+    setConfirmed(true);
     try {
       if (mode === 'signup')
         await auth.signup(email.trim(), password, name.trim(), '/app');
       else await auth.login(email.trim(), password);
     } catch (failure) {
+      setConfirmed(false);
       setFormError(failure);
     } finally {
       setBusy(false);
@@ -198,7 +205,20 @@ export function JoinStaffPage() {
               {preview.location_name}
             </h1>
             {auth.user ? (
-              accepting && <Loading label="Uniéndote al equipo…" />
+              accepting || confirmed ? (
+                <Loading label="Uniéndote al equipo…" />
+              ) : (
+                <AccountSession>
+                  <p className="field-hint">
+                    La invitación es para una sola persona. Si eres el
+                    administrador, abre el enlace en otro navegador.
+                  </p>
+                  <Button type="button" onClick={() => setConfirmed(true)}>
+                    Unirme con esta cuenta
+                    <ArrowRight size={17} />
+                  </Button>
+                </AccountSession>
+              )
             ) : (
               <form className="stack" onSubmit={(event) => void submit(event)}>
                 <p className="muted">

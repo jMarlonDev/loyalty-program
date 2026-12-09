@@ -80,9 +80,8 @@ export function CustomerCardsPage() {
             Cerramos tu tarjeta en este dispositivo. Puedes volver a unirte
             escaneando el QR del restaurante.
           </Empty>
-        ) : session.isLoading ? (
-          <Loading label="Buscando tus tarjetas…" />
-        ) : selected ? (
+        ) : selected && session.data !== null ? (
+          // Sin esperar a la sesión: tarjeta, QR y sesión se piden a la vez.
           <CustomerCardDetail
             cardId={selected}
             onBack={() => selectCard(null)}
@@ -91,6 +90,8 @@ export function CustomerCardsPage() {
               setClosed(true);
             }}
           />
+        ) : session.isLoading ? (
+          <Loading label="Buscando tus tarjetas…" />
         ) : !session.data ? (
           <NoCustomerSession />
         ) : (
@@ -323,13 +324,6 @@ function CustomerCardDetail({
               {secondsLeft !== null && (
                 <p className="field-hint" data-testid="qr-countdown">
                   Tu QR se renueva solo en {secondsLeft} s.
-                </p>
-              )}
-              {appOrigin.origin && !appOrigin.isPublic && (
-                <p className="notice">
-                  Este enlace funciona en dispositivos conectados a la misma
-                  red. Para usarlo desde cualquier lugar se necesita HTTPS
-                  público.
                 </p>
               )}
               <ErrorNotice error={qr.error} retry={() => void qr.refetch()} />

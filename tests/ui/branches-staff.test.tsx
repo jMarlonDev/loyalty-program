@@ -167,6 +167,26 @@ describe('empleados', () => {
     expect(screen.queryByText('Temp-1234')).toBeNull();
   });
 
+  it('invita con QR y enlace desde Empleados', async () => {
+    state.action.mockResolvedValue({
+      id: 'i1',
+      token: 'n',
+      url: 'https://x.test/join-staff#token=n',
+      expires_at: '2026-12-02T00:00:00Z',
+      max_uses: 1,
+      uses: 0,
+      state: 'valid',
+      location_name: 'Centro',
+    });
+    render(<StaffPanel restaurantId="r1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generar invitación' }));
+    expect(await screen.findByTestId('qr-value')).toHaveTextContent('token=n');
+    expect(state.action).toHaveBeenCalledWith({
+      path: '/restaurants/r1/branches/b1/invitations',
+      body: { expires_in_hours: 24, max_uses: 1 },
+    });
+  });
+
   it('edita las sucursales de un empleado', async () => {
     state.staff = [
       {

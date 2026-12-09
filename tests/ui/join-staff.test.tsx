@@ -112,6 +112,32 @@ describe('/join-staff', () => {
   });
 });
 
+describe('/join-staff con una sesión abierta', () => {
+  it('no gasta la invitación con la cuenta del admin sin confirmarlo', async () => {
+    state.user = { id: 'owner', email: 'admin@x.test' };
+    state.api.mockResolvedValue({
+      data: {
+        restaurant_name: 'Casa Sol',
+        location_name: 'Centro',
+        expires_at: 'x',
+      },
+    });
+    render(<JoinStaffPage />);
+    const confirm = await screen.findByRole('button', {
+      name: 'Unirme con esta cuenta',
+    });
+    expect(screen.getByText('admin@x.test')).toBeVisible();
+    expect(state.api).toHaveBeenCalledTimes(1);
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith('/staff-invitations/accept', {
+        method: 'POST',
+        body: { token: 'abc' },
+      }),
+    );
+  });
+});
+
 describe('/join-staff manual', () => {
   it('extrae el token de un enlace completo', async () => {
     const { extractToken } = await import('../../src/features/join-staff');

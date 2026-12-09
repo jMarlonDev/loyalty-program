@@ -4,24 +4,10 @@ import { AccountSession } from '../components/account-session';
 import { Brand, ErrorNotice, Field, Loading } from '../components/common';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { authFetch, useAuth } from '../lib/auth';
+import { useAuth } from '../lib/auth';
 import { useAuthProvider } from '../lib/auth-provider-kind';
 import { safeReturnTo } from './forms';
 
-// Empleado sin destino explícito → /scan; admin/dueño → /app.
-async function loginDestination(next: string, fixed: boolean) {
-  if (fixed || next !== '/app') return next;
-  try {
-    const response = await authFetch('/api/v1/restaurants');
-    if (!response.ok) return next;
-    const body = await response.json();
-    const items: { actor_role?: string }[] = body?.data ?? body ?? [];
-    const first = Array.isArray(items) ? items[0] : undefined;
-    return first?.actor_role === 'employee' ? '/scan' : next;
-  } catch {
-    return next;
-  }
-}
 export function AuthPage() {
   const auth = useAuth();
   const local = useAuthProvider() === 'local';
@@ -91,7 +77,7 @@ export function AuthPage() {
         else window.location.assign(destination);
       } else {
         await auth.login(email, password);
-        window.location.assign(await loginDestination(next, fixedDestination));
+        window.location.assign(next);
       }
     } catch (e) {
       setError(e);
@@ -128,7 +114,7 @@ export function AuthPage() {
         ? 'Entra con la cuenta de tu equipo para registrar la compra del cliente.'
         : destination === '/app?onboarding=business'
           ? 'Crea tu cuenta y registra tu restaurante para administrarlo. Invita a tu equipo desde las secciones Sucursales y Empleados.'
-          : 'Entra para continuar en tu restaurante o consultar tus tarjetas, según los permisos de tu cuenta.';
+          : 'Entra para administrar tu restaurante o escanear a tus clientes.';
   return (
     <div className="auth-page">
       <header>
@@ -173,31 +159,33 @@ export function AuthPage() {
                 ? 'Elige una contraseña segura para tu cuenta.'
                 : accessContext}
           </p>
-          {['login', 'signup'].includes(mode) && !fixedDestination && (
-            <fieldset
-              className="segmented"
-              aria-label="Destino después de entrar"
-            >
-              <button
-                type="button"
-                aria-pressed={next === '/cards'}
-                className={next === '/cards' ? 'selected' : ''}
-                onClick={() => setNext('/cards')}
-                disabled={busy}
+          {['login', 'signup'].includes(mode) &&
+            !fixedDestination &&
+            !local && (
+              <fieldset
+                className="segmented"
+                aria-label="Destino después de entrar"
               >
-                Mis tarjetas
-              </button>
-              <button
-                type="button"
-                aria-pressed={next === '/app'}
-                className={next === '/app' ? 'selected' : ''}
-                onClick={() => setNext('/app')}
-                disabled={busy}
-              >
-                Administrar
-              </button>
-            </fieldset>
-          )}
+                <button
+                  type="button"
+                  aria-pressed={next === '/cards'}
+                  className={next === '/cards' ? 'selected' : ''}
+                  onClick={() => setNext('/cards')}
+                  disabled={busy}
+                >
+                  Mis tarjetas
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={next === '/app'}
+                  className={next === '/app' ? 'selected' : ''}
+                  onClick={() => setNext('/app')}
+                  disabled={busy}
+                >
+                  Administrar
+                </button>
+              </fieldset>
+            )}
           {auth.user && ['login', 'signup'].includes(mode) && (
             <div className="notice stack">
               <AccountSession>

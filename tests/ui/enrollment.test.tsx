@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exampleProgram } from '../../src/components/loyalty-card';
 import { EnrollmentPage, InvitationPage } from '../../src/features/enrollment';
@@ -78,29 +79,59 @@ beforeEach(() => {
   });
 });
 async function openForm() {
-  fireEvent.click(screen.getByRole('button', { name: 'Unirme' }));
   fireEvent.change(await screen.findByLabelText('Teléfono'), {
     target: { value: '300 123 4567' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Obtener mi tarjeta' }));
 }
 describe('NEXT alta por teléfono sin cuenta', () => {
-  it('muestra Unirme y Ahora no antes de pedir el teléfono', () => {
-    render(<EnrollmentPage code="club" />);
-    expect(screen.getByRole('button', { name: 'Unirme' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Ahora no' })).toBeVisible();
-    expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument();
+  it('abre directamente el formulario de teléfono, sin pantallas previas', () => {
+    render(<EnrollmentPage code="club" hasSession={false} />);
+    expect(screen.getByLabelText('Teléfono')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Obtener mi tarjeta' }),
+    ).toBeEnabled();
     expect(state.customer).not.toHaveBeenCalled();
   });
 
-  it('Ahora no deja una pantalla neutra sin inscribir', () => {
-    render(<EnrollmentPage code="club" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
-    expect(screen.getByText(/No creamos ninguna tarjeta/)).toBeVisible();
-    expect(state.customer).not.toHaveBeenCalled();
+  it('el HTML del servidor ya trae el formulario y no deja enviarlo sin JS', () => {
+    const html = renderToString(
+      <EnrollmentPage
+        code="club"
+        initialProgram={exampleProgram}
+        hasSession={false}
+      />,
+    );
+    document.body.innerHTML = html;
+    expect(screen.getByLabelText('Teléfono')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Obtener mi tarjeta' }),
+    ).toBeDisabled();
+    document.body.innerHTML = '';
   });
 
-  it('Unirme pide solo país y teléfono y crea la tarjeta', async () => {
+  it('al crear la tarjeta la abre sin más pasos', async () => {
+    const onCard = vi.fn();
+    render(<EnrollmentPage code="club" hasSession={false} onCard={onCard} />);
+    await openForm();
+    await waitFor(() => expect(onCard).toHaveBeenCalledWith('card-id'));
+  });
+
+  it('no salta el aviso de reinscripción', async () => {
+    const onCard = vi.fn();
+    state.customer.mockResolvedValue({
+      existing: false,
+      reenrollment: true,
+      notice: 'Este número ya participó en el programa.',
+      card: cardFixture,
+    });
+    render(<EnrollmentPage code="club" hasSession={false} onCard={onCard} />);
+    await openForm();
+    expect(await screen.findByText(/ya participó/)).toBeVisible();
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it('pide solo país y teléfono y crea la tarjeta', async () => {
     render(<EnrollmentPage code="club" />);
     await openForm();
     expect(screen.queryByLabelText(/correo/i)).not.toBeInTheDocument();

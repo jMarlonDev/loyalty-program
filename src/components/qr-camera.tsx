@@ -2,6 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorNotice } from './common';
 import { Button } from './ui/button';
 
+interface NativeDetector {
+  detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+}
+/** Lector QR del propio navegador (Chrome en Android): no descarga nada. */
+async function nativeDetector(): Promise<NativeDetector | null> {
+  const Detector = (
+    globalThis as unknown as {
+      BarcodeDetector?: {
+        new (options: { formats: string[] }): NativeDetector;
+        getSupportedFormats(): Promise<string[]>;
+      };
+    }
+  ).BarcodeDetector;
+  try {
+    if (!(await Detector?.getSupportedFormats())?.includes('qr_code'))
+      return null;
+    return Detector ? new Detector({ formats: ['qr_code'] }) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function QrCamera({
   onRead,
   onClose,
@@ -55,8 +77,12 @@ export function QrCamera({
           throw Object.assign(new Error('insecure'), {
             name: 'InsecureContext',
           });
-        const { BrowserQRCodeReader } = await import('@zxing/browser');
-        if (disposed) return;
+        // El lector se prepara mientras la persona acepta el permiso de cámara.
+        const reader = nativeDetector().then(async (native) => ({
+          native,
+          zxing: native ? null : await import('@zxing/browser'),
+        }));
+        reader.catch(() => undefined);
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: 'environment' } },
@@ -76,7 +102,33 @@ export function QrCamera({
           stop();
           return;
         }
-        controls = await new BrowserQRCodeReader().decodeFromStream(
+        const { native, zxing } = await reader;
+        if (disposed || !video.current) {
+          stop();
+          return;
+        }
+        if (native || !zxing) {
+          const element = video.current;
+          element.srcObject = stream;
+          await element.play();
+          if (disposed) return;
+          setReady(true);
+          const scan = async () => {
+            if (disposed) return;
+            const [code] =
+              (await native?.detect(element).catch(() => [])) ?? [];
+            if (disposed) return;
+            if (code?.rawValue) {
+              stop();
+              read.current(code.rawValue);
+              return;
+            }
+            setTimeout(() => void scan(), 120);
+          };
+          void scan();
+          return;
+        }
+        controls = await new zxing.BrowserQRCodeReader().decodeFromStream(
           stream,
           video.current,
           (result, _error, currentControls) => {
@@ -124,9 +176,7 @@ export function QrCamera({
   return (
     <section className="panel stack" aria-label="Escáner de tarjetas">
       <h2>Escanea la tarjeta del cliente</h2>
-      <p className="muted">
-        Enfoca el QR. Después podrás revisar la compra y agregar el sello.
-      </p>
+      <p className="muted">Enfoca el QR. El sello se suma solo al leerlo.</p>
       {!error && (
         <>
           <video

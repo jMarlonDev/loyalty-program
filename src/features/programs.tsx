@@ -108,33 +108,20 @@ export function ProgramsPanel({
                 {program.status === 'active' && (
                   <Button variant="ghost" onClick={() => setSharing(program)}>
                     <QrCode size={17} />
-                    QR de inscripción
+                    QR del local
                   </Button>
-                )}{' '}
+                )}
                 {canManage && (
                   <Button variant="ghost" onClick={() => setEditing(program)}>
                     <Palette size={17} />
                     Editar
                   </Button>
-                )}{' '}
+                )}
                 {canManage && (
                   <Button variant="ghost" onClick={() => setResults(program)}>
                     Resultados
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  disabled={program.status !== 'active'}
-                  title={
-                    program.status !== 'active'
-                      ? 'Activa el programa para compartir su inscripción.'
-                      : undefined
-                  }
-                  onClick={() => setSharing(program)}
-                >
-                  <QrCode size={17} />
-                  Compartir
-                </Button>
               </div>
             </div>
           </article>
