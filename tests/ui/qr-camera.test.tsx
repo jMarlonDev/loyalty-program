@@ -28,6 +28,7 @@ describe('cámara QR móvil', () => {
   it('usa cámara posterior y libera cámara y lector al desmontar', async () => {
     const view = render(<QrCamera onRead={vi.fn()} onClose={vi.fn()} />);
     await screen.findByText('Buscando un código QR…');
+    expect(screen.getByText('Escanea el QR del cliente')).toBeVisible();
     expect(camera.get).toHaveBeenCalledWith({
       audio: false,
       video: { facingMode: { ideal: 'environment' } },

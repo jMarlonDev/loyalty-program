@@ -1,0 +1,134 @@
+/* Escáner y entrega en PC (NEXT-007). Móvil: src/styles.css. */
+@media (min-width: 901px) {
+  /* /scan y /reward: mismo bloque centrado que su cabecera */
+  .customer-page > .workspace-content {
+    max-width: 1080px;
+    padding: 24px 24px 48px;
+  }
+  .customer-page .ops-shell > .page-title {
+    margin-top: 4px;
+  }
+  .ops-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "main result";
+    gap: 0 32px;
+    align-items: start;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .ops-shell > .page-title {
+    grid-area: title;
+    margin: 0 0 24px;
+  }
+  .ops-main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .ops-main > .button-row > .button {
+    width: 100%;
+    min-height: 72px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    border-radius: 12px;
+  }
+  .ops-main > .panel,
+  .ops-main > .token-details {
+    margin: 0;
+  }
+  .ops-main .scan-form {
+    flex-wrap: wrap;
+  }
+  .ops-result {
+    grid-area: result;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .ops-result > * {
+    margin: 0;
+  }
+  .ops-result .notice {
+    font-size: 1.0625rem;
+    padding: 20px;
+  }
+  .ops-result .notice-success {
+    font-size: 1.25rem;
+    font-weight: 700;
+    border: 2px solid var(--success);
+  }
+  .ops-result .notice-error {
+    font-size: 1.125rem;
+    border: 2px solid var(--danger);
+  }
+  .ops-result .operations-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-top: 0;
+  }
+  .ops-result .operations-layout > section {
+    width: 100%;
+  }
+  /* Lo que hay que confirmar va primero; la tarjeta queda debajo. */
+  .ops-result .operations-layout > section:has(form) {
+    order: -1;
+  }
+  .ops-result .operations-layout > section:empty {
+    display: none;
+  }
+  .ops-result .loyalty-card {
+    border-radius: 14px;
+    padding: 20px 24px;
+  }
+  .ops-result .stamp-grid {
+    grid-template-columns: repeat(auto-fill, 36px);
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .ops-result .purchase-rule {
+    padding: 0;
+  }
+  .ops-result .operations-layout .panel {
+    margin-bottom: 0;
+  }
+  .ops-guide {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px;
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .ops-guide h2 {
+    font-size: 1.375rem;
+  }
+  .ops-guide ol {
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: decimal;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .ops-guide li + li {
+    margin-top: 8px;
+  }
+  .ops-main :is(button, summary, input, select):focus-visible,
+  .ops-result :is(button, a, input, select):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

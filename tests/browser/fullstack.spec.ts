@@ -253,12 +253,26 @@ test('dueño, empleado y cliente: alta, sello, premio y canje en vivo', async ({
     await expect
       .poll(() => events.some((event) => event.includes('"event_id"')))
       .toBe(true);
+    // En PC el QR del premio está en una ventana que abre «Ver QR»; en móvil
+    // sigue en línea. La ventana vuelve inerte el resto de la página.
+    const wide = (customer.viewportSize()?.width ?? 0) > 900;
     const rewardQr = customer.getByRole('img', {
       name: 'QR de tu premio',
       exact: true,
     });
+    if (wide) {
+      await customer
+        .getByRole('button', { name: 'Ver QR' })
+        .first()
+        .click({ timeout: 20000 });
+    }
     await expect(rewardQr).toBeVisible({ timeout: 20000 });
     await accessible(customer);
+    const rewardUrl = await decodeQr(rewardQr);
+    if (wide) {
+      await customer.keyboard.press('Escape');
+      await expect(rewardQr).toHaveCount(0);
+    }
 
     // Un segundo escaneo inmediato respeta la espera entre sellos.
     await employee.goto('/app');
@@ -267,19 +281,22 @@ test('dueño, empleado y cliente: alta, sello, premio y canje en vivo', async ({
     await expect(employee.getByText('¡Sello agregado!')).toHaveCount(0);
 
     // Premio: canje de un solo uso.
-    const rewardUrl = await decodeQr(rewardQr);
     expect(rewardUrl).toContain(`${origin}/reward#`);
     await employee.goto(rewardUrl);
     await employee
       .getByLabel('Confirmo que entregué el premio al cliente.')
       .check();
-    await employee
-      .getByRole('button', { name: 'Confirmar entrega y reiniciar ciclo' })
-      .click();
+    await employee.getByRole('button', { name: 'Confirmar entrega' }).click();
     await expect(employee.getByText(/^Premio canjeado/)).toBeVisible();
     await accessible(employee);
     await fitsScreen(employee);
     await expect(rewardQr).toHaveCount(0, { timeout: 20000 });
+
+    // El cliente ve el premio entregado en su historial.
+    await customer.getByText('Historial', { exact: true }).first().click();
+    await expect(customer.getByText('Entregado').first()).toBeVisible({
+      timeout: 20000,
+    });
   } finally {
     await client.context.close();
     await staff.context.close();

@@ -1,0 +1,146 @@
+/* Espacio del administrador en PC (NEXT-007). Móvil: src/styles.css. */
+@media (min-width: 901px) {
+  /* Marco: menú lateral y contenido centrado alineado con la barra superior */
+  .app-shell .sidebar {
+    width: 232px;
+    padding: 24px 16px;
+    gap: 24px;
+    overflow-y: auto;
+  }
+  .app-shell .workspace-nav button,
+  .app-shell .sidebar-bottom button,
+  .app-shell .sidebar-bottom a {
+    min-height: 44px;
+  }
+  .app-shell .workspace-nav button:focus-visible,
+  .app-shell .sidebar-bottom button:focus-visible,
+  .app-shell .sidebar-bottom a:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .app-shell .sidebar-bottom {
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .app-shell .sidebar-bottom .field-hint {
+    padding: 0 12px 8px;
+    margin: 0;
+  }
+  .app-shell .workspace-topbar {
+    min-height: 64px;
+    padding: 12px max(24px, calc((100% - 1180px) / 2));
+  }
+  .app-shell .workspace-content {
+    max-width: none;
+    margin: 0;
+    padding: 36px max(24px, calc((100% - 1180px) / 2)) 64px;
+  }
+  .app-shell .workspace-content > div {
+    max-width: 1180px;
+    margin-inline: auto;
+  }
+  .app-shell .workspace-content .page-title {
+    align-items: flex-start;
+    margin: 0 0 28px;
+  }
+  .app-shell .workspace-content .page-title > div {
+    min-width: 0;
+  }
+  .app-shell .workspace-content .page-title h1 {
+    overflow-wrap: anywhere;
+  }
+  /* Formularios sueltos: no se estiran a todo el ancho */
+  .app-shell .workspace-content > div > form.panel.stack {
+    max-width: 760px;
+  }
+  .app-shell .workspace-content .section-heading {
+    flex-wrap: wrap;
+  }
+  .app-shell .workspace-content .editor-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    gap: 28px;
+  }
+  .app-shell .workspace-content .entity-list {
+    max-width: 920px;
+  }
+  .app-shell .workspace-content .entity-row {
+    padding: 16px 0;
+  }
+  .app-shell .workspace-content .entity-row .button-row {
+    justify-content: flex-start;
+  }
+  .app-shell .workspace-content .results-metrics {
+    gap: 24px;
+  }
+
+  /* Tabla de clientes */
+  .cards-table .data-table {
+    min-width: 760px;
+  }
+  .cards-table .data-table tbody th {
+    background: transparent;
+    color: var(--ink);
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .cards-table .data-table tbody tr:last-child th {
+    border-bottom: 0;
+  }
+  .cards-table .cell-wrap {
+    overflow-wrap: anywhere;
+    min-width: 120px;
+  }
+  .cards-table .badge-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cards-table .badge {
+    white-space: normal;
+  }
+  .cards-table .button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Detalle del cliente en dos columnas */
+  .card-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .card-detail-grid .panel {
+    margin-bottom: 0;
+  }
+  .card-detail-main .detail-block {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .card-detail-grid ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .card-detail-grid li {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .card-detail-grid li:last-child {
+    border-bottom: 0;
+  }
+  .reward-name {
+    font-weight: 600;
+  }
+  .reward-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+}

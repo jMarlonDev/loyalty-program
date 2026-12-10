@@ -174,9 +174,11 @@ export function QrCamera({
     };
   }, [attempt]);
   return (
-    <section className="panel stack" aria-label="Escáner de tarjetas">
-      <h2>Escanea la tarjeta del cliente</h2>
-      <p className="muted">Enfoca el QR. El sello se suma solo al leerlo.</p>
+    <section className="panel stack" aria-label="Escáner de QR">
+      <h2>Escanea el QR del cliente</h2>
+      <p className="muted">
+        Enfoca el QR de la tarjeta para sellar o el del premio para entregarlo.
+      </p>
       {!error && (
         <>
           <video

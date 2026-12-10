@@ -86,6 +86,8 @@ export interface RewardView {
   status: 'available' | 'redeemed' | 'cancelled';
   accounting_mode: 'legacy_debited' | 'debit_on_redemption';
   earned_at: string;
+  /** Falta en las tarjetas guardadas en caché antes de NEXT-007. */
+  redeemed_at?: string | null;
   voucher: { token: string; expires_at: string | null } | null;
   whatsapp_url: string | null;
 }
@@ -231,6 +233,7 @@ export interface AdminCardDetail {
     description?: string;
     status?: string;
     earned_at?: string;
+    redeemed_at?: string | null;
   }>;
   previous_cards: Array<{
     card_id: string;

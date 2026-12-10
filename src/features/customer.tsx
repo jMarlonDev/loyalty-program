@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Gift,
-  QrCode,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Gift, QrCode, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   Brand,
@@ -14,7 +7,7 @@ import {
   Loading,
   PageTitle,
 } from '../components/common';
-import { LoyaltyCard, ShareQr } from '../components/loyalty-card';
+import { LoyaltyCard } from '../components/loyalty-card';
 import { Button } from '../components/ui/button';
 import {
   useCustomerAction,
@@ -30,6 +23,7 @@ import { cardScanUrl, uuidPattern } from '../lib/card-qr';
 import { useAppOrigin } from '../lib/public-config';
 import { useCardEvents } from '../lib/realtime';
 import type { CardView } from '../lib/types';
+import { CustomerRewards } from './customer-rewards';
 
 export function CustomerCardsPage() {
   const session = useCustomerSession();
@@ -52,6 +46,9 @@ export function CustomerCardsPage() {
       cardId ? `/cards?card=${encodeURIComponent(cardId)}` : '/cards',
     );
   }
+  // La sesión del dispositivo ya está ligada a una tarjeta: se abre sin lista.
+  const sessionCard = session.data?.card_id ?? null;
+  const openCard = selected ?? sessionCard;
   return (
     <div className="customer-page">
       <header className="customer-header">
@@ -60,7 +57,7 @@ export function CustomerCardsPage() {
           <a href="/app">Personal del restaurante</a>
         </nav>
       </header>
-      <main id="main-content" className="workspace-content">
+      <main id="main-content" className="workspace-content customer-main">
         <ErrorNotice
           error={session.error}
           retry={() => void session.refetch()}
@@ -80,11 +77,12 @@ export function CustomerCardsPage() {
             Cerramos tu tarjeta en este dispositivo. Puedes volver a unirte
             escaneando el QR del restaurante.
           </Empty>
-        ) : selected && session.data !== null ? (
+        ) : openCard && session.data !== null ? (
           // Sin esperar a la sesión: tarjeta, QR y sesión se piden a la vez.
           <CustomerCardDetail
-            cardId={selected}
-            onBack={() => selectCard(null)}
+            key={openCard}
+            cardId={openCard}
+            onBack={sessionCard ? undefined : () => selectCard(null)}
             onClosed={() => {
               clearCardCache();
               setClosed(true);
@@ -154,11 +152,11 @@ function CustomerCardList({
           Escanea el QR del restaurante y escribe tu teléfono para empezar.
         </Empty>
       )}
-      <div className="card-grid">
+      <div className="customer-cards">
         {cards.data?.map((card) => (
           <button
             type="button"
-            className="customer-card-button"
+            className="card-open-button"
             key={card.id}
             onClick={() => onSelect(card.id)}
           >
@@ -167,7 +165,7 @@ function CustomerCardList({
               balance={card.cycle?.stamps ?? 0}
               compact
             />
-            <span className="customer-card-meta">
+            <span className="card-open-footer">
               <span>{card.restaurant_name}</span>
               <span>
                 {card.cycle?.stamps ?? 0}/{card.cycle?.target ?? card.target}{' '}
@@ -193,7 +191,7 @@ function CustomerCardDetail({
   onClosed,
 }: {
   cardId: string;
-  onBack: () => void;
+  onBack?: () => void;
   onClosed: () => void;
 }) {
   const card = useCustomerResource<CardView>(`/customer/cards/${cardId}`, {
@@ -204,13 +202,11 @@ function CustomerCardDetail({
     rotates_at?: string;
     expires_at?: string;
   }>(`/customer/cards/${cardId}/qr`);
-  const reissue = useCustomerAction<{ token: string; expires_at: string }>();
   const appOrigin = useAppOrigin();
   const closeCard = useCustomerAction<{
     stamps_lost: number;
     rewards_lost: number;
   }>();
-  const [message, setMessage] = useState('');
   const [leaving, setLeaving] = useState<'idle' | 'warn' | 'sure'>('idle');
   const [cached] = useState(() => readCardCache(cardId));
   useCardEvents(cardId);
@@ -262,7 +258,6 @@ function CustomerCardDetail({
     } catch {}
   }
   const cycle = current?.cycle ?? null;
-  const reward = current?.rewards.find((item) => item.status === 'available');
   const scan =
     qr.data?.token && current && appOrigin.origin
       ? cardScanUrl(appOrigin.origin, {
@@ -270,40 +265,29 @@ function CustomerCardDetail({
           restaurantId: current.restaurant_id,
         })
       : undefined;
-  async function reissueReward(target: { id: string }) {
-    try {
-      await reissue.mutateAsync({
-        path: `/customer/rewards/${target.id}/voucher/reissue`,
-      });
-      setMessage('Generamos un código nuevo. El anterior ya no sirve.');
-      void card.refetch();
-    } catch {}
-  }
   return (
     <>
-      <Button variant="ghost" onClick={onBack}>
-        <ArrowLeft size={17} />
-        Mis tarjetas
-      </Button>
+      {onBack && (
+        <Button variant="ghost" onClick={onBack}>
+          <ArrowLeft size={17} />
+          Mis tarjetas
+        </Button>
+      )}
       <ErrorNotice error={card.error} retry={() => void card.refetch()} />
       {card.isLoading && !current && <Loading />}
       {current && (
         <>
           <PageTitle
             title={current.program_name}
-            description={
-              reward
-                ? 'Tu premio está listo. Muéstralo al personal para recibirlo.'
-                : 'Muestra tu QR en cada compra. Cada visita suma un sello.'
-            }
+            description="Muestra tu QR en cada compra. Cada visita suma un sello."
           />
           {pendingRewards > 0 && (
             <p className="notice notice-success" role="status">
               <Gift size={18} />
               <span>
                 {pendingRewards > 1
-                  ? `Tienes ${pendingRewards} premios pendientes. Puedes reclamarlos en el local o guardarlos y seguir acumulando sellos.`
-                  : 'Tienes un premio pendiente. Puedes reclamarlo en el local o guardarlo y seguir acumulando sellos.'}
+                  ? `Tienes ${pendingRewards} premios guardados. Reclámalos cuando quieras; tu tarjeta sigue sumando sellos.`
+                  : '¡Ganaste un premio! Está guardado y tu tarjeta empezó de nuevo: puedes seguir sumando sellos.'}
               </span>
             </p>
           )}
@@ -350,78 +334,11 @@ function CustomerCardDetail({
                 Actualizar tarjeta
               </Button>
             </section>
-            <section className="stack">
-              <h2>Tu premio</h2>
-              {availableRewards.length > 0 ? (
-                <>
-                  <p className="field-hint">
-                    Muestra el QR de canje al personal. No lo compartas con
-                    nadie más. El QR de tu tarjeta no sirve para canjear.
-                  </p>
-                  {availableRewards.map((item) => {
-                    const itemScan =
-                      item.voucher?.token && appOrigin.origin
-                        ? cardScanUrl(appOrigin.origin, {
-                            token: item.voucher.token,
-                            restaurantId: current.restaurant_id,
-                            purpose: 'reward',
-                          })
-                        : undefined;
-                    return (
-                      <div className="stack" key={item.id}>
-                        <p className="notice notice-success">
-                          <Gift size={18} /> {item.description}
-                        </p>
-                        {itemScan ? (
-                          <ShareQr
-                            value={itemScan}
-                            title="QR de tu premio"
-                            description="El personal lo escanea y confirma la entrega."
-                          />
-                        ) : (
-                          <Loading label="Preparando tu premio…" />
-                        )}
-                        <div className="button-row">
-                          {item.whatsapp_url && (
-                            <Button asChild variant="secondary">
-                              <a
-                                href={item.whatsapp_url}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                Enviar a mi WhatsApp
-                              </a>
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            disabled={reissue.isPending}
-                            onClick={() => void reissueReward(item)}
-                          >
-                            Generar un código nuevo
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  <ErrorNotice error={reissue.error} />
-                  {message && <p role="status">{message}</p>}
-                </>
-              ) : cycle?.state === 'redeemed' ? (
-                <p className="notice notice-success">
-                  <ShieldCheck size={18} /> Premio entregado. Tu nueva tarjeta
-                  ya está en marcha.
-                </p>
-              ) : (
-                <Empty title="Lo bueno está por llegar">
-                  Te faltan{' '}
-                  {(cycle?.target ?? current.program.stamps_required) -
-                    (cycle?.stamps ?? 0)}{' '}
-                  compras para tu próximo premio:{' '}
-                  {current.program.reward_description}.
-                </Empty>
-              )}
-            </section>
+            <CustomerRewards
+              card={current}
+              origin={appOrigin.origin}
+              onChanged={() => void card.refetch()}
+            />
           </div>
           <section className="panel stack" aria-label="Salir del programa">
             {leaving === 'idle' ? (

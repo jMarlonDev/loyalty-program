@@ -10,6 +10,9 @@ import {
 import { ForcePasswordChange } from '@/features/force-password-change';
 import { AuthProvider } from '@/lib/auth';
 import '../styles.css';
+import '../styles/admin.css';
+import '../styles/customer.css';
+import '../styles/operations.css';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {

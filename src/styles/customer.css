@@ -1,0 +1,127 @@
+/* Pantallas del cliente en PC (NEXT-007). Móvil: src/styles.css. */
+@media (min-width: 901px) {
+  .customer-header {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 20px 24px;
+  }
+  .customer-main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+  }
+  .customer-main .page-title {
+    margin: 0 0 16px;
+  }
+  .customer-main .page-title h1 {
+    font-size: 1.75rem;
+  }
+  .customer-main .page-title p {
+    margin-top: 4px;
+  }
+  /* Tarjeta compacta: el QR se ve entero sin desplazarse. */
+  .customer-detail .loyalty-card {
+    padding: 20px 24px;
+  }
+  .customer-detail .loyalty-card-heading {
+    align-items: center;
+  }
+  .customer-detail .loyalty-card-heading > div {
+    flex-direction: row;
+    align-items: center;
+  }
+  .customer-detail .loyalty-card-heading h2 {
+    font-size: 1.25rem;
+  }
+  .customer-detail .stamp-grid {
+    grid-template-columns: repeat(auto-fill, 36px);
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .customer-detail .card-reward {
+    padding-top: 12px;
+    gap: 2px;
+  }
+  .customer-rewards > .empty {
+    min-height: 0;
+    padding: 24px;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .customer-rewards > .empty .empty-symbol {
+    width: 52px;
+    height: 52px;
+  }
+  .customer-main .customer-detail {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    gap: 40px;
+    margin-top: 16px;
+  }
+  .customer-main .customer-detail > section:first-child {
+    gap: 12px;
+  }
+  .customer-main .card-qr {
+    /* biome-ignore lint/complexity/noImportantStyles: anula el ancho en línea de LoyaltyCard */
+    width: 224px !important;
+    margin-top: 14px;
+    padding: 12px;
+  }
+  .customer-main .card-qr span {
+    font-size: 0.8125rem;
+  }
+  .customer-main .loyalty-card .card-message {
+    display: none;
+  }
+  .customer-rewards {
+    gap: 12px;
+  }
+  .customer-rewards > h2,
+  .reward-history > h2 {
+    font-size: 1.125rem;
+  }
+  .customer-rewards .reward-row {
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .customer-rewards .reward-row .entity-icon {
+    background: var(--highlight);
+    color: var(--ink);
+  }
+  .reward-history {
+    margin-top: 12px;
+    gap: 8px;
+  }
+  .reward-history .entity-list {
+    margin-bottom: 0;
+  }
+  .reward-history .entity-row {
+    padding: 12px 0;
+  }
+  .reward-dialog {
+    align-items: center;
+    text-align: center;
+  }
+  .reward-dialog .share-qr {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  /* La ventana ya dice qué premio es y que sirve una sola vez. */
+  .reward-dialog .share-qr .stack > :is(h2, p, .share-link) {
+    display: none;
+  }
+  .reward-dialog .share-qr-image {
+    padding: 12px;
+  }
+  .reward-dialog .button-row {
+    justify-content: center;
+  }
+  .customer-main :is(button, a):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

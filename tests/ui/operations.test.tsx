@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OperationsPanel } from '../../src/features/operations';
 import type { CardView, ScanResult } from '../../src/lib/types';
 
@@ -175,7 +175,7 @@ describe('operación autorizada por el servidor', () => {
     fireEvent.click(confirm);
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Confirmar entrega y reiniciar ciclo',
+        name: 'Confirmar entrega',
       }),
     );
     await waitFor(() =>
@@ -198,7 +198,11 @@ describe('operación autorizada por el servidor', () => {
       allowed_actions: ['redeem'],
     });
     render(
-      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
     );
     fireEvent.click(
       await screen.findByRole('button', {
@@ -312,16 +316,205 @@ describe('operación autorizada por el servidor', () => {
       throw Object.assign(new Error('x'), { code: 'REWARD_ALREADY_REDEEMED' });
     });
     render(
-      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
     );
     fireEvent.click(await screen.findByRole('checkbox'));
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Confirmar entrega y reiniciar ciclo',
+        name: 'Confirmar entrega',
       }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Este premio ya fue usado.',
     );
+  });
+
+  const voucher = {
+    id: 'reward',
+    description: 'Un café',
+    status: 'available' as const,
+    voucher_token: token,
+  };
+
+  it('en la entrega con varias sucursales exige elegir y envía location_id', async () => {
+    localStorage.removeItem('loyalty:last-location');
+    state.scan = scanResult({
+      reward: voucher,
+      allowed_actions: ['redeem'],
+      locations: [
+        { id: 'l1', name: 'Centro' },
+        { id: 'l2', name: 'Norte' },
+      ],
+    });
+    render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
+    );
+    const select = await screen.findByLabelText('Sucursal');
+    fireEvent.click(screen.getByRole('checkbox'));
+    const button = screen.getByRole('button', { name: 'Confirmar entrega' });
+    expect(button).toBeDisabled();
+    fireEvent.change(select, { target: { value: 'l2' } });
+    expect(localStorage.getItem('loyalty:last-location')).toBe('l2');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith({
+        path: '/operator/redemptions',
+        body: {
+          restaurant_id: restaurantId,
+          token,
+          confirm: true,
+          location_id: 'l2',
+        },
+      }),
+    );
+    localStorage.removeItem('loyalty:last-location');
+  });
+
+  it('en la entrega con una sola sucursal muestra su nombre', async () => {
+    state.scan = scanResult({
+      reward: voucher,
+      allowed_actions: ['redeem'],
+      locations: [{ id: 'l1', name: 'Centro' }],
+    });
+    render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
+    );
+    expect(await screen.findByText('Sucursal: Centro')).toBeVisible();
+    expect(screen.queryByLabelText('Sucursal')).not.toBeInTheDocument();
+  });
+
+  it('con el QR de la tarjeta no ofrece entregar el premio', async () => {
+    state.scan = scanResult({
+      reward: voucher,
+      allowed_actions: ['redeem'],
+    });
+    render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="card"
+      />,
+    );
+    await screen.findByText(/Escanea el QR del premio/);
+    expect(
+      screen.queryByRole('button', { name: 'Confirmar entrega' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('tras entregar no ofrece acciones y propone escanear otro cliente', async () => {
+    state.scan = scanResult({
+      reward: voucher,
+      allowed_actions: ['redeem'],
+    });
+    render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
+    );
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+    expect(await screen.findByText(/^Premio canjeado/)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Agregar sello' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/no permite operaciones/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Escanear otro cliente/ }),
+    ).toBeVisible();
+  });
+
+  it('el premio ya entregado o caducado se explica', async () => {
+    state.call.mockImplementation(async (input: { path: string }) => {
+      if (input.path === '/operator/scans')
+        throw Object.assign(new Error('x'), { code: 'VOUCHER_CONSUMED' });
+      return null;
+    });
+    const view = render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este premio ya fue usado.',
+    );
+    view.unmount();
+    state.call.mockImplementation(async () => {
+      throw Object.assign(new Error('El comprobante ha caducado.'), {
+        code: 'VOUCHER_EXPIRED',
+      });
+    });
+    render(
+      <OperationsPanel
+        restaurantId={restaurantId}
+        initialToken={token}
+        initialPurpose="reward"
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/caducado/);
+  });
+
+  it('la descripción de la entrega no promete reiniciar el ciclo', async () => {
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialPurpose="reward" />,
+    );
+    expect(
+      screen.getByText(
+        'Revisa el premio y confirma la entrega. El código sirve una sola vez.',
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe('guía en PC', () => {
+  afterEach(() => {
+    // biome-ignore lint/suspicious/noExplicitAny: limpia el stub de matchMedia
+    delete (window as any).matchMedia;
+  });
+  function desktop(matches: boolean) {
+    window.matchMedia = ((query: string) => ({
+      matches,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  }
+  it('en PC muestra la guía mientras no hay resultado', () => {
+    desktop(true);
+    render(<OperationsPanel restaurantId={restaurantId} />);
+    expect(screen.getByText('Aquí verás el resultado')).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+  it('en móvil no muestra la guía', () => {
+    desktop(false);
+    render(<OperationsPanel restaurantId={restaurantId} />);
+    expect(screen.queryByText('Aquí verás el resultado')).toBeNull();
+  });
+  it('en PC la guía desaparece al haber resultado', async () => {
+    desktop(true);
+    render(
+      <OperationsPanel restaurantId={restaurantId} initialToken={token} />,
+    );
+    expect(await screen.findByText('¡Sello agregado!')).toBeVisible();
+    expect(screen.queryByText('Aquí verás el resultado')).toBeNull();
   });
 });

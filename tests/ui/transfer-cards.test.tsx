@@ -7,7 +7,16 @@ import { ApiError } from '../../src/lib/api';
 const state = vi.hoisted(() => ({
   claim: vi.fn(),
   transfer: vi.fn(),
+  rewards: [] as Array<Record<string, unknown>>,
 }));
+function setDesktop(matches: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+}
 vi.mock('qrcode.react', () => ({
   QRCodeSVG: ({ value }: { value: string }) => (
     <span data-testid="qr-value">{value}</span>
@@ -59,7 +68,7 @@ vi.mock('../../src/lib/api', () => ({
             is_reenrollment: true,
             previous_cards_count: 2,
             purchases: [],
-            rewards: [],
+            rewards: state.rewards,
             previous_cards: [],
           },
     isLoading: false,
@@ -69,6 +78,9 @@ vi.mock('../../src/lib/api', () => ({
 }));
 beforeEach(() => {
   vi.clearAllMocks();
+  state.rewards = [];
+  // @ts-expect-error jsdom no trae matchMedia: sin él el diseño es móvil
+  delete window.matchMedia;
 });
 describe('transferencia de tarjeta', () => {
   it('lee el token del fragmento, lo borra de la URL y reclama', async () => {
@@ -127,5 +139,54 @@ describe('administración de tarjetas', () => {
       'https://x.test/transfer#token=t',
     );
     expect(screen.getByText(/Vence en/)).toBeVisible();
+  });
+  it('en móvil muestra la lista y no la tabla', () => {
+    render(<CardsPanel restaurantId="r1" />);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
+  });
+  it('en PC muestra una tabla con encabezados y acción accesible', () => {
+    setDesktop(true);
+    render(<CardsPanel restaurantId="r1" />);
+    expect(screen.getByRole('table')).toBeVisible();
+    for (const name of [
+      'Teléfono',
+      'Programa',
+      'Sellos',
+      'Premios pendientes',
+      'Inicio',
+      'Estado',
+    ])
+      expect(screen.getByRole('columnheader', { name })).toBeVisible();
+    expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Ver detalle.*45 67/ }),
+    ).toBeVisible();
+  });
+  it('el detalle muestra premios en español con fechas', async () => {
+    state.rewards = [
+      {
+        id: 'a',
+        description: 'Café gratis',
+        status: 'redeemed',
+        earned_at: '2026-02-01T10:00:00Z',
+        redeemed_at: '2026-02-05T10:00:00Z',
+      },
+      {
+        id: 'b',
+        description: 'Postre',
+        status: 'available',
+        earned_at: '2026-03-01T10:00:00Z',
+        redeemed_at: null,
+      },
+    ];
+    render(<CardsPanel restaurantId="r1" />);
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle/ }));
+    expect(await screen.findByText(/Café gratis/)).toBeVisible();
+    expect(screen.getByText('Entregado')).toBeVisible();
+    expect(screen.getAllByText(/Ganado/)).toHaveLength(2);
+    expect(screen.getAllByText(/Entregado \d/)).toHaveLength(1);
+    expect(screen.getByText('Disponible')).toBeVisible();
+    expect(screen.queryByText(/available|redeemed/)).toBeNull();
   });
 });

@@ -140,7 +140,7 @@ describe('NEXT tarjeta móvil sin cuenta', () => {
     state.session = { phone_masked: '••• 45 67' };
     window.history.replaceState({}, '', `/cards?card=${cardId}`);
     render(<CustomerCardsPage />);
-    expect(screen.getByText('Tu premio')).toBeVisible();
+    expect(screen.getByText('Premios disponibles (1)')).toBeVisible();
     expect(
       await screen.findByText('QR de tu premio', { exact: false }),
     ).toBeVisible();

@@ -27,7 +27,7 @@ function BranchChecks({
     <fieldset className="stack">
       <legend>Sucursales</legend>
       {branches.map((branch) => (
-        <label className="check-row" key={branch.id}>
+        <label className="checkbox-field" key={branch.id}>
           <input
             type="checkbox"
             checked={selected.includes(branch.id)}
@@ -344,7 +344,7 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
                 </Button>
               )}
               {member.status === 'active' && (
-                <label className="check-row">
+                <label className="checkbox-field">
                   <input
                     type="checkbox"
                     checked={

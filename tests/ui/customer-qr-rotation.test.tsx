@@ -147,7 +147,7 @@ describe('QR rotativo y premios pendientes', () => {
     await settle();
     expect(
       screen.getByText(
-        'Tienes un premio pendiente. Puedes reclamarlo en el local o guardarlo y seguir acumulando sellos.',
+        '¡Ganaste un premio! Está guardado y tu tarjeta empezó de nuevo: puedes seguir sumando sellos.',
       ),
     ).toBeVisible();
     expect(
@@ -160,7 +160,7 @@ describe('QR rotativo y premios pendientes', () => {
     state.rewards = 2;
     show();
     await settle();
-    expect(screen.getByText(/Tienes 2 premios pendientes/)).toBeVisible();
+    expect(screen.getByText(/Tienes 2 premios guardados/)).toBeVisible();
     expect(
       screen
         .getAllByTestId('qr-value')
