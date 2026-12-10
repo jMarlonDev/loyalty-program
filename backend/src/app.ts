@@ -33,7 +33,7 @@ export interface AppDependencies {
   log?: (entry: OperationLog) => void;
   now?: () => Date;
   publicOrigin?: string;
-  /** D-06: solo desarrollo; sobrescribe la espera entre sellos de los programas. */
+  /** D-06: solo para pruebas; sobrescribe la espera entre sellos de los programas. */
   stampCooldownMinutes?: number | undefined;
 }
 

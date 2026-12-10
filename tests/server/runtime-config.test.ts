@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { loadRuntimeConfig } from '../../src/server/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  loadRuntimeConfig,
+  stampCooldownOverride,
+} from '../../src/server/config';
 
 const environment = {
   DATABASE_URL: 'postgresql://local:local@localhost:5432/loyalty_dev',
@@ -84,6 +87,42 @@ describe('STACK-001 configuración fullstack', () => {
       }).origin,
     ).toBe('https://loyalty.example');
   });
+});
+
+describe('D-06 espera entre sellos de prueba', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const production = { NODE_ENV: 'production' };
+  it('en producción usa la espera real si no hay variable de prueba', () => {
+    expect(stampCooldownOverride(production)).toBeUndefined();
+    expect(
+      stampCooldownOverride({ ...production, STAMP_COOLDOWN_MINUTES: '1' }),
+    ).toBeUndefined();
+  });
+  it('TEST_STAMP_COOLDOWN_SECONDS funciona en producción y deja aviso', () => {
+    const minutes = stampCooldownOverride({
+      ...production,
+      TEST_STAMP_COOLDOWN_SECONDS: '8',
+    });
+    expect((minutes ?? 0) * 60).toBeCloseTo(8);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('MODO DE PRUEBA'),
+    );
+  });
+  it.each(['0', '-1', '8s', '1.5', '3601'])(
+    'ignora un valor inválido y conserva la espera real: %s',
+    (value) => {
+      expect(
+        stampCooldownOverride({
+          ...production,
+          TEST_STAMP_COOLDOWN_SECONDS: value,
+        }),
+      ).toBeUndefined();
+    },
+  );
 });
 
 describe('modo desarrollo en la versión compilada', () => {

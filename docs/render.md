@@ -67,11 +67,11 @@ TRUNCATE public.users, public.restaurants, public.customers, public.roles,
 
 ### Probar sin esperar 4 horas entre sellos
 
-En producción se ignora `STAMP_COOLDOWN_MINUTES`. Para un programa de prueba, cambia la espera en el SQL Editor y vuelve a ponerla en 240 al terminar:
+1. Render → tu servicio → **Environment** → añade `TEST_STAMP_COOLDOWN_SECONDS` con el valor `8` (segundos, de 1 a 3600).
+2. Guarda con **Save and deploy**. En **Logs** aparece «MODO DE PRUEBA».
+3. Al terminar, **borra la variable** y guarda otra vez: vuelven las 4 horas.
 
-```sql
-UPDATE loyalty_programs SET stamp_cooldown_minutes = 1 WHERE name = 'NOMBRE DEL PROGRAMA';
-```
+Se aplica a todos los restaurantes a la vez, así que no la dejes puesta con clientes reales. `STAMP_COOLDOWN_MINUTES` es solo para desarrollo y en Render se ignora.
 
 ## 4. Publicar mejoras
 
