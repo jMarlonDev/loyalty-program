@@ -88,7 +88,7 @@ export class PgNextRepository {
   private readonly cardQr;
   private readonly now: () => Date;
   private readonly origin: string;
-  /** D-06: sobrescribe la espera del programa (solo desarrollo, STAMP_COOLDOWN_MINUTES). */
+  /** D-06: sobrescribe la espera del programa; admite fracciones de minuto. */
   private readonly cooldownOverride: number | undefined;
   constructor(
     private readonly pool: Pool,
@@ -259,7 +259,9 @@ export class PgNextRepository {
     const wait =
       hours > 0
         ? `${hours} h${rest ? ` ${rest} min` : ''}`
-        : `${totalMinutes} min`;
+        : remaining < 60_000
+          ? `${Math.ceil(remaining / 1000)} s`
+          : `${totalMinutes} min`;
     throw new AppError(
       429,
       'STAMP_COOLDOWN',

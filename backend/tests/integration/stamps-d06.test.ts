@@ -10,6 +10,7 @@ describe('D-06 QR rotativo, espera entre sellos y ciclos con premio pendiente', 
   let database: TestDatabase;
   let app: ReturnType<typeof createApp>;
   let fastApp: ReturnType<typeof createApp>;
+  let quickApp: ReturnType<typeof createApp>;
   let clock = Date.parse('2026-11-01T12:00:00Z');
   const now = () => new Date(clock);
   const owner = randomUUID();
@@ -90,6 +91,7 @@ describe('D-06 QR rotativo, espera entre sellos y ciclos con premio pendiente', 
     };
     app = createApp(base);
     fastApp = createApp({ ...base, stampCooldownMinutes: 1 });
+    quickApp = createApp({ ...base, stampCooldownMinutes: 8 / 60 });
   });
   afterAll(async () => {
     if (database) await database.cleanup();
@@ -283,6 +285,19 @@ describe('D-06 QR rotativo, espera entre sellos y ciclos con premio pendiente', 
     expect((await buy(c, { target: fastApp })).status).toBe(429);
     clock += 31_000;
     expect((await buy(c, { target: fastApp })).status).toBe(201);
+    expect(await purchaseCount(c.cardId)).toBe(2);
+  });
+
+  it('una espera de 8 s permite completar la tarjeta con el mismo QR', async () => {
+    const c = await newCustomer();
+    const { token } = await qr(c);
+    expect((await buy(c, { target: quickApp, token })).status).toBe(201);
+    clock += 3_000;
+    const early = await buy(c, { target: quickApp, token });
+    expect(early.status).toBe(429);
+    expect((await early.json()).error.message).toContain('en 5 s.');
+    clock += 5_000;
+    expect((await buy(c, { target: quickApp, token })).status).toBe(201);
     expect(await purchaseCount(c.cardId)).toBe(2);
   });
 

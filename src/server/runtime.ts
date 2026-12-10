@@ -10,7 +10,11 @@ import { LocalAuthStore } from '../../backend/src/infrastructure/local-auth';
 
 import { createBaseApp } from '../../backend/src/presentation/http/base-app';
 import { createApiBridge } from './bridge';
-import { isDevelopment, loadRuntimeConfig } from './config';
+import {
+  isDevelopment,
+  loadRuntimeConfig,
+  stampCooldownOverride,
+} from './config';
 import { createLocalSessionAuth } from './local-session-auth';
 import { publicConfig } from './public-config';
 import { createRealtime } from './realtime';
@@ -33,16 +37,6 @@ const liveness = createBaseApp({
     throw new Error('Use runtime readiness');
   },
 });
-
-function parseCooldown(value: string | undefined): number | undefined {
-  if (value === undefined || value.trim() === '') return undefined;
-  const minutes = Number(value);
-  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) {
-    console.error('Ignoring invalid STAMP_COOLDOWN_MINUTES');
-    return undefined;
-  }
-  return minutes;
-}
 
 function createRuntime() {
   // Runtime only; no variables are serialized into the browser bundle.
@@ -89,10 +83,7 @@ function createRuntime() {
     cardTokenEncryptionKey: settings.cardTokenEncryptionKey,
     corsOrigins: settings.corsOrigins,
     publicOrigin: settings.origin,
-    // D-06: STAMP_COOLDOWN_MINUTES solo se respeta fuera de producción.
-    stampCooldownMinutes: development
-      ? parseCooldown(process.env.STAMP_COOLDOWN_MINUTES)
-      : undefined,
+    stampCooldownMinutes: stampCooldownOverride(process.env),
     log: (entry) => console.info(JSON.stringify(entry)),
   });
   const api = createApiBridge({
