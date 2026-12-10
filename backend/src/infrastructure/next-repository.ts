@@ -62,6 +62,7 @@ type RewardRow = {
   status: string;
   accounting_mode: string;
   earned_at: Date;
+  redeemed_at: Date | null;
   cycle_id: string | null;
   stamps_spent: number;
 };
@@ -449,6 +450,7 @@ export class PgNextRepository {
       status: reward.status,
       accounting_mode: reward.accounting_mode,
       earned_at: reward.earned_at.toISOString(),
+      redeemed_at: reward.redeemed_at?.toISOString() ?? null,
       voucher: voucher
         ? {
             token: voucher.token,
@@ -463,9 +465,11 @@ export class PgNextRepository {
     const cycle = await this.latestCycle(client, card.membership_id);
     const rewards = (
       await client.query<RewardRow>(
-        `SELECT id,description,status,accounting_mode,earned_at,cycle_id,stamps_spent
-         FROM rewards WHERE membership_id=$1
-         ORDER BY earned_at DESC,id LIMIT 20`,
+        `SELECT * FROM (
+           SELECT id,description,status,accounting_mode,earned_at,redeemed_at,cycle_id,stamps_spent
+           FROM rewards WHERE membership_id=$1
+           ORDER BY (status='available') DESC,earned_at DESC,id LIMIT 200
+         ) limited ORDER BY earned_at DESC,id`,
         [card.membership_id],
       )
     ).rows;
@@ -1569,6 +1573,39 @@ export class PgNextRepository {
         if (!row) throw notFound();
         cardId = row.card_id;
       } else {
+        const found = (
+          await client.query<{
+            voucher_status: string;
+            expires_at: Date | null;
+            reward_status: string;
+          }>(
+            `SELECT v.status AS voucher_status,v.expires_at,r.status AS reward_status
+             FROM reward_vouchers v
+             JOIN rewards r ON r.id=v.reward_id JOIN memberships m ON m.id=r.membership_id
+             JOIN loyalty_programs p ON p.id=m.program_id
+             WHERE v.token_hash=$1 AND p.restaurant_id=$2`,
+            [this.codec.hash(token), restaurantId],
+          )
+        ).rows[0];
+        if (
+          found &&
+          (found.voucher_status === 'consumed' ||
+            found.reward_status === 'redeemed')
+        )
+          throw conflict('Este premio ya fue usado.', 'VOUCHER_CONSUMED');
+        if (
+          found &&
+          found.reward_status === 'available' &&
+          (found.voucher_status === 'expired' ||
+            (found.voucher_status === 'active' &&
+              found.expires_at !== null &&
+              found.expires_at <= this.now()))
+        )
+          throw conflict(
+            'El comprobante ha caducado. Solicita uno nuevo.',
+            'VOUCHER_EXPIRED',
+          );
+        if (found?.reward_status === 'cancelled') throw notFound();
         const row = (
           await client.query<{ card_id: string; reward_id: string }>(
             `SELECT c.id AS card_id,v.reward_id FROM reward_vouchers v

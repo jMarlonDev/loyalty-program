@@ -183,6 +183,7 @@ const schemas: Record<string, Schema> = {
     description: string(),
     accounting_mode: enumeration('legacy_debited', 'debit_on_redemption'),
     earned_at: date,
+    redeemed_at: nullable(date),
     voucher: nullable(object({ token, expires_at: nullable(date) })),
     whatsapp_url: nullable({ ...string(4096), format: 'uri' }),
   }),

@@ -184,6 +184,7 @@ export interface CardView {
     status: string;
     accounting_mode: string;
     earned_at: string;
+    redeemed_at: string | null;
     voucher: { token: string; expires_at: string | null } | null;
     whatsapp_url: string | null;
   }>;
