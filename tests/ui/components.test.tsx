@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { exampleProgram, LoyaltyCard } from '../../src/components/loyalty-card';
 import { Button } from '../../src/components/ui/button';
@@ -72,22 +72,49 @@ describe('tarjeta digital y accesibilidad', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(closed).toBe(true);
   });
-  it('ROLE-001 la presentación distingue alta de negocio, acceso ordinario y tarjetas', () => {
+  it('ROLE-001 la portada solo ofrece «Iniciar sesión» y el acceso de clientes', () => {
     render(<LandingPage />);
+    const header = screen.getByRole('banner');
+    const headerLinks = within(header)
+      .getAllByRole('link')
+      .map((link) => link.textContent?.trim());
+    expect(headerLinks).toEqual(['lealtad.', 'Iniciar sesión']);
+    for (const link of screen.getAllByRole('link', { name: /Iniciar sesión/ }))
+      expect(link).toHaveAttribute('href', '/auth');
     expect(
-      screen.getByRole('link', { name: /Crear mi programa/ }),
-    ).toHaveAttribute(
-      'href',
-      '/auth?mode=signup&next=%2Fapp%3Fonboarding%3Dbusiness',
-    );
-    expect(
-      screen.getByRole('link', { name: /Iniciar sesión/ }),
-    ).toHaveAttribute('href', '/auth');
+      screen.queryByRole('link', { name: /Crear mi programa|Administrar/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Apple Wallet|Google Wallet/),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /Ver mis tarjetas/ }),
     ).toHaveAttribute('href', '/cards');
+    // Sin flechas en los botones de la portada.
+    expect(document.querySelector('.lucide-arrow-right')).toBeNull();
+  });
+  it('LANDING la tarjeta de ejemplo se recorre con teclado y celebra el premio', () => {
+    render(<LandingPage />);
+    expect(
+      screen.getByText('Tarjeta de ejemplo · sin valor comercial'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '3 de 8 sellos' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Sello 1 de 8, completado' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Sello 5 de 8' }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Actívalo para celebrar/ }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '¡Premio desbloqueado!',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Simular visita' }));
+    expect(screen.getByRole('group', { name: '4 de 8 sellos' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /Ir al paso/ })).toHaveLength(
+      4,
+    );
   });
 });

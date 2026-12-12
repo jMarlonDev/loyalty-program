@@ -44,7 +44,9 @@ let sessionVersion = 0;
 const SESSION_ENDED = 'loyalty:session-ended';
 const SESSION_CHANNEL = 'loyalty-session';
 const RENEW_INTERVAL = 4 * 60_000;
-const customerPath = /^\/(?:join|cards)(?:\/|$)/;
+// Páginas que no usan la sesión del personal: cliente (/join, /cards) y la
+// portada (solo enlaza a /auth, que carga la página completa).
+const customerPath = /^\/(?:(?:join|cards)(?:\/|$)|$)/;
 class SessionActionError extends Error {
   constructor(
     public readonly status: number,

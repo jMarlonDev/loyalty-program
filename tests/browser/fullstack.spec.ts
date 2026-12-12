@@ -119,7 +119,14 @@ test('portada, acceso y cabeceras de seguridad', async ({ page }) => {
   ).toBeVisible();
   await fitsScreen(page);
   await accessible(page);
-  await page.getByRole('link', { name: 'Iniciar sesión' }).click();
+  // La portada solo ofrece «Iniciar sesión» (encabezado y hero).
+  await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toHaveCount(
+    2,
+  );
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: 'Iniciar sesión' })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Qué gusto verte.' }),
   ).toBeVisible();
@@ -143,8 +150,8 @@ test('dueño, empleado y cliente: alta, sello, premio y canje en vivo', async ({
   const suffix = randomUUID().slice(0, 8);
 
   // Dueño: cuenta, restaurante y tarjeta.
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Crear mi programa' }).first().click();
+  // La portada solo ofrece «Iniciar sesión»: el alta del negocio entra por su enlace.
+  await page.goto('/auth?mode=signup&next=%2Fapp%3Fonboarding%3Dbusiness');
   await page.getByLabel('Nombre completo').fill('Dueña de prueba');
   await page.getByLabel('Correo electrónico').fill(`duena-${suffix}@mail.test`);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);

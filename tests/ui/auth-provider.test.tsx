@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '../../src/lib/auth';
 
 const user = { id: 'a', email: 'ana@example.test' };
@@ -30,7 +30,12 @@ function setup() {
   });
   return { ...hook, fetch, client };
 }
+// La portada (/) no consulta la sesión del personal: estas pruebas simulan /app.
+beforeEach(() => {
+  window.history.replaceState(null, '', '/app');
+});
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -226,4 +231,10 @@ it('SESSION-003 logout limpia QR pendiente incluso fuera de la pantalla de escan
   sessionStorage.setItem('loyalty.pending-card-scan', 'pending');
   await act(() => result.current.logout());
   expect(sessionStorage.getItem('loyalty.pending-card-scan')).toBeNull();
+});
+it('LANDING la portada no consulta ni renueva la sesión del personal', async () => {
+  window.history.replaceState(null, '', '/');
+  const { result, fetch } = setup();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(fetch).not.toHaveBeenCalled();
 });
