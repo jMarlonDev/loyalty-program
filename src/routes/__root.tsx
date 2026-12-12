@@ -14,6 +14,7 @@ import '../styles/admin.css';
 import '../styles/customer.css';
 import '../styles/operations.css';
 import '../styles/landing.css';
+import '../styles/theme.css';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   {
