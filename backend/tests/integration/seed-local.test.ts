@@ -11,6 +11,8 @@ describe('seed local', () => {
 
   beforeAll(async () => {
     database = await createTestDatabase();
+    // Cada prueba parte de la base sembrada: no dependen del orden (--sequence.shuffle).
+    await runSeed(database.pool, options);
   });
   afterAll(async () => {
     if (database) await database.cleanup();

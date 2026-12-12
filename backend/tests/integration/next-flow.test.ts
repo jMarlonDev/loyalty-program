@@ -4,7 +4,11 @@ import { createApp } from '../../src/app.js';
 import { AppError } from '../../src/application/errors.js';
 import { createTestDatabase, type TestDatabase } from '../helpers/database.js';
 
-describe('NEXT-001/003 HTTP + PostgreSQL end-to-end', () => {
+// Escenario encadenado: las pruebas reutilizan la tarjeta del alta inicial,
+// así que su orden es fijo aunque se use --sequence.shuffle.
+describe('NEXT-001/003 HTTP + PostgreSQL end-to-end', {
+  shuffle: false,
+}, () => {
   let database: TestDatabase;
   let app: ReturnType<typeof createApp>;
   const owner = randomUUID();

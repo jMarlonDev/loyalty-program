@@ -23,7 +23,6 @@ import type { Restaurant } from '../lib/types';
 import { statusLabel } from '../lib/utils';
 import { BranchesPanel } from './branches';
 import { CardsPanel } from './cards-admin';
-import { CustomerCardsPage } from './customer';
 import { RestaurantForm } from './management';
 import { OperationsPanel } from './operations';
 import { ProgramsPanel } from './programs';
@@ -125,57 +124,65 @@ export function WorkspacePage() {
         />
       </main>
     );
-  if (!restaurant && !businessOnboarding) return <CustomerCardsPage />;
+  // Los clientes solo usan su teléfono (NEXT-006): una cuenta de personal sin
+  // restaurante es un dueño que aún no crea su negocio.
+  const needsBusiness = !restaurants.error && !restaurant;
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
-        <div className="workspace-context">
-          <label htmlFor="restaurant-select">Tu restaurante</label>
-          <select
-            id="restaurant-select"
-            aria-label="Tu restaurante"
-            className="input"
-            value={restaurant?.id ?? ''}
-            onChange={(event) => {
-              setSelected(event.target.value);
-              setCreating(false);
-              setTab('programs');
-            }}
-          >
-            <option value="" disabled>
-              Selecciona un restaurante
-            </option>
-            {restaurants.items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          {restaurant && (
-            <span className="role-label">{statusLabel(role)}</span>
-          )}
-          <MoreButton {...restaurants} />
-        </div>
-        <nav className="workspace-nav" aria-label="Gestión del restaurante">
-          {nav.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              className={activeTab === item.id && !showCreation ? 'active' : ''}
-              aria-current={
-                activeTab === item.id && !showCreation ? 'page' : undefined
-              }
-              onClick={() => {
-                setTab(item.id);
+        {restaurant && (
+          <div className="workspace-context">
+            <label htmlFor="restaurant-select">Tu restaurante</label>
+            <select
+              id="restaurant-select"
+              aria-label="Tu restaurante"
+              className="input"
+              value={restaurant?.id ?? ''}
+              onChange={(event) => {
+                setSelected(event.target.value);
                 setCreating(false);
+                setTab('programs');
               }}
             >
-              <item.icon size={20} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
+              <option value="" disabled>
+                Selecciona un restaurante
+              </option>
+              {restaurants.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            {restaurant && (
+              <span className="role-label">{statusLabel(role)}</span>
+            )}
+            <MoreButton {...restaurants} />
+          </div>
+        )}
+        {restaurant && (
+          <nav className="workspace-nav" aria-label="Gestión del restaurante">
+            {nav.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={
+                  activeTab === item.id && !showCreation ? 'active' : ''
+                }
+                aria-current={
+                  activeTab === item.id && !showCreation ? 'page' : undefined
+                }
+                onClick={() => {
+                  setTab(item.id);
+                  setCreating(false);
+                }}
+              >
+                <item.icon size={20} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="sidebar-bottom">
           <p className="field-hint break-all">{auth.user.email}</p>
           {canManage && (
@@ -214,8 +221,7 @@ export function WorkspacePage() {
           />
           {restaurants.isLoading ? (
             <Loading />
-          ) : showCreation ||
-            (!restaurants.error && !restaurant && businessOnboarding) ? (
+          ) : showCreation || needsBusiness ? (
             <>
               <PageTitle
                 title="Aquí empiezan las buenas visitas"

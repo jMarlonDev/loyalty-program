@@ -100,13 +100,19 @@ describe('permisos de presentación', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mi programa' })).toBeNull();
   });
-  it('ROLE-001 cliente sin membresías entra a tarjetas sin creación de negocio', () => {
+  it('ROLE-001 cuenta sin negocio entra a /app y ve el alta del restaurante', () => {
     state.restaurants = false;
     render(<WorkspacePage />);
-    expect(screen.getByText('Tus tarjetas viven en tu teléfono')).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Crear restaurante' }),
+      screen.getByRole('button', { name: 'Crear restaurante' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Tus tarjetas viven en tu teléfono'),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Gestión del restaurante' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Tu restaurante')).not.toBeInTheDocument();
   });
   it('ROLE-001 alta de negocio explícita permite crear el primer restaurante', () => {
     state.restaurants = false;

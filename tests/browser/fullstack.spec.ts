@@ -149,6 +149,9 @@ test('dueño, empleado y cliente: alta, sello, premio y canje en vivo', async ({
   await page.getByLabel('Correo electrónico').fill(`duena-${suffix}@mail.test`);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await expect(page.getByLabel('Nombre del restaurante')).toBeVisible();
+  // Un dueño sin negocio que entra a /app sin el parámetro de alta también lo crea.
+  await page.goto('/app');
   await page
     .getByLabel('Nombre del restaurante', { exact: true })
     .fill(`Negocio ${suffix}`);

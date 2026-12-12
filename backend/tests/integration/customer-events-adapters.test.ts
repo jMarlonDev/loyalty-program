@@ -11,6 +11,18 @@ describe('NEXT-004 PostgreSQL event authorization and leases', () => {
   let token = '';
   let principal: Awaited<ReturnType<PgNextRepository['authenticate']>>;
   let cardId = '';
+  let publicCode = '';
+
+  /** Cliente propio por prueba: ninguna depende de otra (--sequence.shuffle). */
+  async function enrollCustomer(phone: string) {
+    const started = await repository.startSession({ phone, country: 'CO' });
+    const enrolled = await repository.enroll(started.principal, publicCode);
+    return {
+      token: started.token,
+      principal: started.principal,
+      cardId: enrolled.id,
+    };
+  }
 
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -29,22 +41,13 @@ describe('NEXT-004 PostgreSQL event authorization and leases', () => {
        VALUES($1,$2,'Next',$3,3,'Premio','active',now(),now())`,
       [program, restaurant, `events-${randomUUID().slice(0, 12)}`],
     );
-    const started = await repository.startSession({
-      phone: '3005550000',
-      country: 'CO',
-    });
-    token = started.token;
-    principal = started.principal;
-    const enrolled = await repository.enroll(
-      started.principal,
-      (
-        await database.pool.query<{ public_code: string }>(
-          'SELECT public_code FROM loyalty_programs WHERE id=$1',
-          [program],
-        )
-      ).rows[0]!.public_code,
-    );
-    cardId = enrolled.id;
+    publicCode = (
+      await database.pool.query<{ public_code: string }>(
+        'SELECT public_code FROM loyalty_programs WHERE id=$1',
+        [program],
+      )
+    ).rows[0]!.public_code;
+    ({ token, principal, cardId } = await enrollCustomer('3005550000'));
     adapters = createNextEventAdapters({
       pool: database.pool,
       repository,
@@ -55,9 +58,9 @@ describe('NEXT-004 PostgreSQL event authorization and leases', () => {
     if (database) await database.cleanup();
   });
 
-  const request = () =>
+  const request = (value = token) =>
     new Request('https://loyalty.test/api/v1/customer/events', {
-      headers: { 'x-token': token },
+      headers: { 'x-token': value },
     });
 
   it('authenticates only a live opaque session and authorizes only its cards', async () => {
@@ -112,19 +115,22 @@ describe('NEXT-004 PostgreSQL event authorization and leases', () => {
   });
 
   it('rejects revoked sessions without deleting card history', async () => {
-    await repository.endSession(principal.session_id);
-    expect(await adapters.authorization.authenticate(request())).toBeNull();
+    const revoked = await enrollCustomer('3005550001');
+    await repository.endSession(revoked.principal.session_id);
+    expect(
+      await adapters.authorization.authenticate(request(revoked.token)),
+    ).toBeNull();
     expect(
       await adapters.authorization.isActive({
-        sessionId: principal.session_id,
-        customerId: principal.user_id,
+        sessionId: revoked.principal.session_id,
+        customerId: revoked.principal.user_id,
       }),
     ).toBe(false);
     expect(
       (
         await database.pool.query(
           'SELECT status FROM loyalty_cards WHERE id=$1',
-          [cardId],
+          [revoked.cardId],
         )
       ).rows[0].status,
     ).toBe('active');
