@@ -992,8 +992,7 @@ summary::before {
   gap: 7px;
 }
 .workspace-nav button,
-.sidebar-bottom button,
-.sidebar-bottom a {
+.sidebar-bottom button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1015,8 +1014,7 @@ summary::before {
   color: var(--highlight);
 }
 .workspace-nav button:hover,
-.sidebar-bottom button:hover,
-.sidebar-bottom a:hover {
+.sidebar-bottom button:hover {
   background: #e1e8f5;
 }
 .workspace-nav button.active:hover {
@@ -1028,8 +1026,7 @@ summary::before {
   flex-direction: column;
   gap: 3px;
 }
-.sidebar-bottom button,
-.sidebar-bottom a {
+.sidebar-bottom button {
   font-size: 0.75rem;
 }
 .workspace-body {
@@ -1047,15 +1044,10 @@ summary::before {
   padding: 16px 40px;
   font-size: 0.8125rem;
 }
-.workspace-topbar > span,
-.workspace-topbar > a {
+.workspace-topbar > span {
   display: flex;
   gap: 9px;
   align-items: center;
-}
-.workspace-topbar > a {
-  color: var(--muted);
-  text-decoration: none;
 }
 .workspace-content {
   padding: 36px 40px;
@@ -1537,14 +1529,10 @@ summary::before {
     justify-content: space-between;
     gap: 4px;
   }
-  .sidebar-bottom button,
-  .sidebar-bottom a {
+  .sidebar-bottom button {
     padding: 8px 4px;
     font-size: 0.6875rem;
     gap: 5px;
-  }
-  .sidebar-bottom > a {
-    display: none;
   }
   .workspace-topbar {
     min-height: 54px;
@@ -1824,9 +1812,6 @@ summary::before {
   }
   .workspace-topbar > span {
     font-size: 0.75rem;
-  }
-  .workspace-topbar > a {
-    font-size: 0.6875rem;
   }
   .workspace-content {
     padding: 26px 16px 40px;

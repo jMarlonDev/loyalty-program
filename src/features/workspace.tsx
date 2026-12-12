@@ -186,16 +186,10 @@ export function WorkspacePage() {
         <div className="sidebar-bottom">
           <p className="field-hint break-all">{auth.user.email}</p>
           {canManage && (
-            <>
-              <button type="button" onClick={() => setCreating(true)}>
-                <Plus size={18} />
-                Nuevo restaurante
-              </button>
-              <a href="/cards">
-                <CreditCard size={18} />
-                Mis tarjetas personales
-              </a>
-            </>
+            <button type="button" onClick={() => setCreating(true)}>
+              <Plus size={18} />
+              Nuevo restaurante
+            </button>
           )}
           <button type="button" onClick={() => void logout()}>
             <LogOut size={18} />
@@ -209,10 +203,6 @@ export function WorkspacePage() {
             <Store size={17} />
             {restaurant?.name ?? 'Tu espacio de lealtad'}
           </span>
-          <a href="/cards">
-            Mis tarjetas
-            <ArrowRight size={16} />
-          </a>
         </header>
         <main id="main-content" className="workspace-content">
           <ErrorNotice
