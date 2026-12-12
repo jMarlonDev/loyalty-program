@@ -158,6 +158,8 @@ describe('permisos de presentación', () => {
       expect(screen.getByRole('button', { name })).toBeVisible();
     }
     expect(screen.queryByRole('button', { name: 'Ajustes' })).toBeNull();
+    // El panel es solo de gestión: el admin no tiene tarjetas personales.
+    expect(screen.queryByRole('link', { name: /Mis tarjetas/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nuevo restaurante' }));
     expect(
       screen.getByRole('button', { name: 'Crear restaurante' }),

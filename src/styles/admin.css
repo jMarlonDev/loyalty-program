@@ -8,13 +8,11 @@
     overflow-y: auto;
   }
   .app-shell .workspace-nav button,
-  .app-shell .sidebar-bottom button,
-  .app-shell .sidebar-bottom a {
+  .app-shell .sidebar-bottom button {
     min-height: 44px;
   }
   .app-shell .workspace-nav button:focus-visible,
-  .app-shell .sidebar-bottom button:focus-visible,
-  .app-shell .sidebar-bottom a:focus-visible {
+  .app-shell .sidebar-bottom button:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
