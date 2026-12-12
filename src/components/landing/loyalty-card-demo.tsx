@@ -28,7 +28,8 @@ export function LoyaltyCardDemo() {
   const art = useTilt<HTMLDivElement>(10);
   const reward = useRef<HTMLButtonElement>(null);
   const confetti = useConfetti(1500);
-  const lastParty = useRef(0);
+  // -Infinity: el primer clic siempre celebra, aunque la página acabe de cargar.
+  const lastParty = useRef(Number.NEGATIVE_INFINITY);
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
