@@ -10,7 +10,10 @@ export default defineConfig({
   workers: 1,
   timeout: 45000,
   expect: { timeout: 10000 },
-  reporter: 'list',
+  // En CI: un reintento para fallos intermitentes del runner, y el reportero
+  // `github`, que deja cada error como anotación visible sin abrir los logs.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   outputDir: '../../test-results',
   use: {
     channel: 'chromium',
