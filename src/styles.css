@@ -267,10 +267,6 @@ select.input {
   background: var(--ink);
   color: var(--highlight);
 }
-.brand-dot {
-  color: var(--accent);
-  margin-left: -8px;
-}
 .text-link {
   display: inline-flex;
   align-items: center;

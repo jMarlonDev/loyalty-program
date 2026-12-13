@@ -188,194 +188,204 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
         title="Empleados"
         description="Los empleados solo escanean y operan en las sucursales que les asignes."
       />
-      <InviteStaff base={base} branches={branchList} />
-      <form className="panel stack" onSubmit={(event) => void submit(event)}>
-        <h2>
-          <UserPlus size={20} /> O créalo tú
-        </h2>
-        <Field label="Nombre">
-          {(id) => (
-            <Input
-              id={id}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-              autoComplete="off"
-            />
-          )}
-        </Field>
-        <Field label="Correo">
-          {(id) => (
-            <Input
-              id={id}
-              type="email"
-              inputMode="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              autoComplete="off"
-            />
-          )}
-        </Field>
-        <Field label="Celular (opcional)">
-          {(id) => (
-            <Input
-              id={id}
-              type="tel"
-              inputMode="tel"
-              placeholder="+50370001111"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              autoComplete="tel"
-            />
-          )}
-        </Field>
-        {branches.isLoading ? (
-          <Loading />
-        ) : branchList.length === 1 ? null : branchList.length ? (
-          <BranchChecks
-            branches={branchList}
-            selected={picked}
-            onChange={setPicked}
-          />
-        ) : (
-          <p className="notice">Primero crea una sucursal.</p>
-        )}
-        <ErrorNotice error={create.error || branches.error} />
-        <Button disabled={create.isPending || !selected.length} type="submit">
-          {create.isPending ? 'Creando…' : 'Crear empleado'}
-        </Button>
-      </form>
+      <div className="staff-layout">
+        <div className="staff-side">
+          <InviteStaff base={base} branches={branchList} />
+          <form
+            className="panel stack"
+            onSubmit={(event) => void submit(event)}
+          >
+            <h2>
+              <UserPlus size={20} /> O créalo tú
+            </h2>
+            <Field label="Nombre">
+              {(id) => (
+                <Input
+                  id={id}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  autoComplete="off"
+                />
+              )}
+            </Field>
+            <Field label="Correo">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  autoComplete="off"
+                />
+              )}
+            </Field>
+            <Field label="Celular (opcional)">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+50370001111"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  autoComplete="tel"
+                />
+              )}
+            </Field>
+            {branches.isLoading ? (
+              <Loading />
+            ) : branchList.length === 1 ? null : branchList.length ? (
+              <BranchChecks
+                branches={branchList}
+                selected={picked}
+                onChange={setPicked}
+              />
+            ) : (
+              <p className="notice">Primero crea una sucursal.</p>
+            )}
+            <ErrorNotice error={create.error || branches.error} />
+            <Button
+              disabled={create.isPending || !selected.length}
+              type="submit"
+            >
+              {create.isPending ? 'Creando…' : 'Crear empleado'}
+            </Button>
+          </form>
 
-      {created && (
-        <div className="notice notice-success stack" role="status">
-          <p>
-            <Check size={18} /> Empleado creado: {created.email}.
-          </p>
-          {created.password ? (
-            <>
-              <p>Contraseña temporal (deberá cambiarla al entrar):</p>
-              <code className="code-block">{created.password}</code>
+          {created && (
+            <div className="notice notice-success stack" role="status">
               <p>
-                <strong>Cópiala ahora: no se volverá a mostrar.</strong>
+                <Check size={18} /> Empleado creado: {created.email}.
               </p>
-              <Button
-                variant="secondary"
-                onClick={() => void copy(created.password ?? '')}
-              >
-                <Copy size={16} /> Copiar contraseña
-              </Button>
-              {copied && <span>{copied}</span>}
-            </>
-          ) : (
-            <p>
-              Ya tenía cuenta: entra con su contraseña actual y ahora puede
-              operar en las sucursales asignadas.
-            </p>
-          )}
-          <Button variant="ghost" onClick={() => setCreated(null)}>
-            Cerrar
-          </Button>
-        </div>
-      )}
-
-      <section className="stack">
-        <h2>
-          <Users size={20} /> Personas con acceso
-        </h2>
-        <ErrorNotice error={staff.error} retry={() => void staff.refetch()} />
-        {staff.isLoading && <Loading />}
-        {!staff.isLoading && !staff.error && !staff.data?.length && (
-          <Empty title="Aún no hay empleados">
-            Invítalos con un QR o créalos aquí.
-          </Empty>
-        )}
-        <div className="entity-list">
-          {staff.data?.map((member) => (
-            <article className="entity-row stack" key={member.id}>
-              <div className="entity-main">
-                <h3>
-                  <UserRound size={18} /> {member.full_name || member.email}
-                </h3>
-                <p className="muted">{member.email}</p>
-                <span className={`badge badge-${member.status}`}>
-                  {member.status === 'active' ? 'Activo' : 'Inactivo'}
-                </span>
-                <p className="muted">
-                  {member.locations.length
-                    ? member.locations.map((item) => item.name).join(', ')
-                    : 'Sin sucursales'}
-                </p>
-              </div>
-              {editing === member.id ? (
-                <div className="stack">
-                  <BranchChecks
-                    branches={branchList}
-                    selected={draft}
-                    onChange={setDraft}
-                  />
+              {created.password ? (
+                <>
+                  <p>Contraseña temporal (deberá cambiarla al entrar):</p>
+                  <code className="code-block">{created.password}</code>
+                  <p>
+                    <strong>Cópiala ahora: no se volverá a mostrar.</strong>
+                  </p>
                   <Button
-                    disabled={update.isPending}
-                    onClick={() =>
-                      void update
-                        .mutateAsync({
-                          path: `${base}/staff/${member.id}/locations`,
-                          method: 'PATCH',
-                          body: { location_ids: draft },
-                        })
-                        .then(() => setEditing(null))
-                        .catch(() => {})
-                    }
+                    variant="secondary"
+                    onClick={() => void copy(created.password ?? '')}
                   >
-                    Guardar sucursales
+                    <Copy size={16} /> Copiar contraseña
                   </Button>
-                </div>
+                  {copied && <span>{copied}</span>}
+                </>
               ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setEditing(member.id);
-                    setDraft(member.locations.map((item) => item.id));
-                  }}
-                >
-                  Editar sucursales
-                </Button>
+                <p>
+                  Ya tenía cuenta: entra con su contraseña actual y ahora puede
+                  operar en las sucursales asignadas.
+                </p>
               )}
-              {member.status === 'active' && (
-                <label className="checkbox-field">
-                  <input
-                    type="checkbox"
-                    checked={
-                      permissions[member.id] ?? member.can_transfer_cards
-                    }
-                    disabled={update.isPending}
-                    onChange={(event) => {
-                      const allowed = event.target.checked;
-                      void update
-                        .mutateAsync({
-                          path: `${base}/employees/${member.id}/transfer-permission`,
-                          method: 'PATCH',
-                          body: { can_transfer_cards: allowed },
-                        })
-                        .then(() =>
-                          setPermissions((current) => ({
-                            ...current,
-                            [member.id]: allowed,
-                          })),
-                        )
-                        .catch(() => {});
-                    }}
-                  />{' '}
-                  Puede transferir tarjetas
-                </label>
-              )}
-            </article>
-          ))}
+              <Button variant="ghost" onClick={() => setCreated(null)}>
+                Cerrar
+              </Button>
+            </div>
+          )}
         </div>
-        <ErrorNotice error={update.error} />
-      </section>
+
+        <section className="panel stack staff-list">
+          <h2>
+            <Users size={20} /> Personas con acceso
+          </h2>
+          <ErrorNotice error={staff.error} retry={() => void staff.refetch()} />
+          {staff.isLoading && <Loading />}
+          {!staff.isLoading && !staff.error && !staff.data?.length && (
+            <Empty title="Aún no hay empleados">
+              Invítalos con un QR o créalos aquí.
+            </Empty>
+          )}
+          <div className="entity-list">
+            {staff.data?.map((member) => (
+              <article className="entity-row stack" key={member.id}>
+                <div className="entity-main">
+                  <h3>
+                    <UserRound size={18} /> {member.full_name || member.email}
+                  </h3>
+                  <p className="muted">{member.email}</p>
+                  <span className={`badge badge-${member.status}`}>
+                    {member.status === 'active' ? 'Activo' : 'Inactivo'}
+                  </span>
+                  <p className="muted">
+                    {member.locations.length
+                      ? member.locations.map((item) => item.name).join(', ')
+                      : 'Sin sucursales'}
+                  </p>
+                </div>
+                {editing === member.id ? (
+                  <div className="stack">
+                    <BranchChecks
+                      branches={branchList}
+                      selected={draft}
+                      onChange={setDraft}
+                    />
+                    <Button
+                      disabled={update.isPending}
+                      onClick={() =>
+                        void update
+                          .mutateAsync({
+                            path: `${base}/staff/${member.id}/locations`,
+                            method: 'PATCH',
+                            body: { location_ids: draft },
+                          })
+                          .then(() => setEditing(null))
+                          .catch(() => {})
+                      }
+                    >
+                      Guardar sucursales
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setEditing(member.id);
+                      setDraft(member.locations.map((item) => item.id));
+                    }}
+                  >
+                    Editar sucursales
+                  </Button>
+                )}
+                {member.status === 'active' && (
+                  <label className="checkbox-field">
+                    <input
+                      type="checkbox"
+                      checked={
+                        permissions[member.id] ?? member.can_transfer_cards
+                      }
+                      disabled={update.isPending}
+                      onChange={(event) => {
+                        const allowed = event.target.checked;
+                        void update
+                          .mutateAsync({
+                            path: `${base}/employees/${member.id}/transfer-permission`,
+                            method: 'PATCH',
+                            body: { can_transfer_cards: allowed },
+                          })
+                          .then(() =>
+                            setPermissions((current) => ({
+                              ...current,
+                              [member.id]: allowed,
+                            })),
+                          )
+                          .catch(() => {});
+                      }}
+                    />{' '}
+                    Puede transferir tarjetas
+                  </label>
+                )}
+              </article>
+            ))}
+          </div>
+          <ErrorNotice error={update.error} />
+        </section>
+      </div>
     </>
   );
 }

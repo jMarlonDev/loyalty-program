@@ -1,3 +1,4 @@
+import { Keyboard, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorNotice } from './common';
 import { Button } from './ui/button';
@@ -173,46 +174,67 @@ export function QrCamera({
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [attempt]);
+  // En el móvil el visor cubre la pantalla: el código a mano queda debajo,
+  // así que se cierra la cámara para mostrarlo.
+  const manual = onManual
+    ? () => {
+        onManual();
+        onClose();
+      }
+    : undefined;
   return (
-    <section className="panel stack" aria-label="Escáner de QR">
-      <h2>Escanea el QR del cliente</h2>
-      <p className="muted">
-        Enfoca el QR de la tarjeta para sellar o el del premio para entregarlo.
-      </p>
-      {!error && (
-        <>
+    <section className="qr-scanner" aria-label="Escáner de QR">
+      <div className="qr-scanner-head">
+        <h2>Escanea el QR del cliente</h2>
+        <p>
+          Enfoca el QR de la tarjeta para sellar o el del premio para
+          entregarlo.
+        </p>
+      </div>
+      {error ? (
+        <div className="qr-scanner-error">
+          <ErrorNotice error={error} />
+          <div className="button-row">
+            <Button onClick={retry}>
+              <RotateCcw size={17} strokeWidth={1.75} />
+              Reintentar
+            </Button>
+            {manual && (
+              <Button variant="secondary" onClick={manual}>
+                <Keyboard size={17} strokeWidth={1.75} />
+                Ingresar el código a mano
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="qr-viewport">
           <video
             ref={video}
+            className="qr-video"
             muted
             playsInline
             autoPlay
             aria-label="Vista de la cámara para escanear QR"
-            style={{
-              width: '100%',
-              maxHeight: 360,
-              objectFit: 'cover',
-              borderRadius: 12,
-            }}
           />
-          <p role="status">
+          <span className="qr-frame" aria-hidden="true" />
+          <p className="qr-status" role="status">
             {ready ? 'Buscando un código QR…' : 'Abriendo la cámara…'}
           </p>
-        </>
-      )}
-      <ErrorNotice error={error} />
-      {error && (
-        <div className="button-row">
-          <Button onClick={retry}>Reintentar</Button>
-          {onManual && (
-            <Button variant="secondary" onClick={onManual}>
-              Ingresar el código a mano
-            </Button>
-          )}
         </div>
       )}
-      <Button variant="secondary" onClick={onClose}>
-        Cerrar cámara
-      </Button>
+      <div className="qr-controls">
+        {manual && !error && (
+          <Button variant="secondary" onClick={manual}>
+            <Keyboard size={17} strokeWidth={1.75} />
+            Código a mano
+          </Button>
+        )}
+        <Button variant="secondary" onClick={onClose}>
+          <X size={17} strokeWidth={1.75} />
+          Cerrar cámara
+        </Button>
+      </div>
     </section>
   );
 }
