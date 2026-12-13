@@ -44,9 +44,11 @@ let sessionVersion = 0;
 const SESSION_ENDED = 'loyalty:session-ended';
 const SESSION_CHANNEL = 'loyalty-session';
 const RENEW_INTERVAL = 4 * 60_000;
-// Páginas que no usan la sesión del personal: cliente (/join, /cards) y la
-// portada (solo enlaza a /auth, que carga la página completa).
-const customerPath = /^\/(?:(?:join|cards)(?:\/|$)|$)/;
+// Páginas que no usan la sesión del personal: cliente (/join, /cards), la
+// pantalla pública del QR del local (/qr) y la portada (solo enlaza a /auth,
+// que carga la página completa). Restaurar la sesión limpia la caché de
+// consultas y dejaría colgadas las que ya están en vuelo.
+const customerPath = /^\/(?:(?:join|cards|qr)(?:\/|$)|$)/;
 class SessionActionError extends Error {
   constructor(
     public readonly status: number,
