@@ -1,9 +1,10 @@
 /* Pantallas del cliente en PC (NEXT-007). Móvil: src/styles.css. */
 @media (min-width: 901px) {
+  /* Barra a todo el ancho; su contenido se alinea con la columna de 1080 px. */
   .customer-header {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 20px 24px;
+    max-width: none;
+    margin: 0;
+    padding: 0 max(24px, calc((100% - 1080px) / 2 + 24px));
   }
   .customer-main {
     max-width: 1080px;

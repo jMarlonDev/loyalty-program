@@ -80,6 +80,29 @@ export function ProgramsPanel({
           clientes.
         </Empty>
       )}
+      {query.items
+        .filter((program) => program.status === 'active')
+        .map((program) => (
+          <a
+            key={program.id}
+            className="local-qr-cta"
+            href={`/qr/${encodeURIComponent(program.public_code)}`}
+          >
+            <span className="local-qr-cta-icon" aria-hidden="true">
+              <QrCode size={34} strokeWidth={1.5} />
+            </span>
+            <span className="local-qr-cta-text">
+              <strong>Mostrar el QR del local</strong>
+              <span>
+                {program.name}: abre una pantalla lista para que tus clientes lo
+                escaneen, o para imprimirla.
+              </span>
+            </span>
+            <span className="local-qr-cta-go" aria-hidden="true">
+              <ArrowRight size={22} />
+            </span>
+          </a>
+        ))}
       {sharing && (
         <div className="panel stack">
           <div className="section-heading">

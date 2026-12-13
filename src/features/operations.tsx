@@ -318,7 +318,13 @@ export function OperationsPanel({
         }
       />
       <div className="ops-main">
-        <div className="button-row">
+        <div className="button-row ops-stage">
+          <span className="ops-stage-frame" aria-hidden="true">
+            <ScanLine size={44} strokeWidth={1.5} />
+          </span>
+          <p className="ops-stage-hint">
+            Apunta la cámara al QR de la tarjeta o del premio.
+          </p>
           <Button
             onClick={() => setCameraOpen(true)}
             disabled={cameraOpen || scanAction.isPending}
