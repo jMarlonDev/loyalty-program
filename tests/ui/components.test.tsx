@@ -78,7 +78,7 @@ describe('tarjeta digital y accesibilidad', () => {
     const headerLinks = within(header)
       .getAllByRole('link')
       .map((link) => link.textContent?.trim());
-    expect(headerLinks).toEqual(['lealtad.', 'Iniciar sesión']);
+    expect(headerLinks).toEqual(['lealtad', 'Iniciar sesión']);
     for (const link of screen.getAllByRole('link', { name: /Iniciar sesión/ }))
       expect(link).toHaveAttribute('href', '/auth');
     expect(

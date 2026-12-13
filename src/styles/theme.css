@@ -1,8 +1,9 @@
 /*
- * Tema «glass» de toda la app (admin, empleado y cliente), coherente con la
- * portada. Se carga el último: solo cambia el aspecto y la distribución, no
- * el marcado. backdrop-filter solo en la barra inferior del móvil y en el fondo de los diálogos; los paneles
- * imitan el vidrio con blanco translúcido, borde claro y sombra suave.
+ * Tema de toda la app (admin, empleado y cliente), coherente con la portada.
+ * Se carga el último. Las barras de navegación son sólidas y a todo el ancho
+ * (sin desenfoque: el texto debe contrastar con lo que pasa por debajo); los
+ * paneles usan blanco casi opaco, borde claro y sombra suave. backdrop-filter
+ * solo en el fondo de los diálogos.
  */
 :root {
   --ink: #141b45;
@@ -24,6 +25,8 @@
   --glass-border: rgba(255, 255, 255, 0.9);
   --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ui-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --nav-h: 56px;
+  --navy: #141b45;
   color: var(--ink);
   background: var(--paper);
   -webkit-tap-highlight-color: transparent;
@@ -427,8 +430,8 @@ hr {
   background: transparent;
 }
 .sidebar {
-  background: transparent;
-  border-right: 0;
+  background: #fff;
+  border-right: 1px solid var(--border);
 }
 .workspace-nav button,
 .sidebar-bottom button {
@@ -458,9 +461,11 @@ hr {
   position: sticky;
   top: 0;
   z-index: 30;
-  /* Casi opaca y sin backdrop-filter: desenfocar en cada scroll es caro sin GPU. */
-  background: rgba(250, 251, 255, 0.94);
-  border-bottom: 1px solid rgba(226, 229, 241, 0.7);
+  min-height: var(--nav-h);
+  padding-block: 0;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(20, 27, 69, 0.04);
 }
 .workspace-topbar > span {
   font-weight: 650;
@@ -520,14 +525,34 @@ hr {
 }
 
 /* ── Cliente, inscripción y acceso ───────────────────────── */
+.customer-page,
+.public-page,
+.auth-page {
+  max-width: none;
+}
 .customer-header,
 .public-page > header,
 .auth-page > header {
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 1px solid rgba(226, 229, 241, 0.7);
-  background: rgba(250, 251, 255, 0.94);
+  min-height: var(--nav-h);
+  padding: 0 clamp(16px, 4vw, 40px);
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(20, 27, 69, 0.04);
+}
+.customer-header .brand,
+.public-page > header .brand,
+.auth-page > header .brand {
+  font-size: 1.3rem;
+}
+.customer-header .brand-mark,
+.public-page > header .brand-mark,
+.auth-page > header .brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
 }
 .customer-header nav > a,
 .auth-page > header > .text-link {
@@ -542,8 +567,8 @@ hr {
   background: rgba(27, 37, 89, 0.11);
 }
 .auth-story {
-  margin: 16px;
-  border-radius: 36px;
+  margin: 0;
+  border-radius: 0;
   background:
     radial-gradient(
       70% 60% at 100% 0%,
@@ -552,7 +577,6 @@ hr {
     ),
     radial-gradient(70% 60% at 0% 100%, rgba(79, 91, 255, 0.5), transparent 60%),
     #1b2559;
-  box-shadow: 0 40px 80px -40px rgba(20, 27, 69, 0.7);
 }
 .auth-stamps > span {
   animation: ui-stamp 520ms var(--ui-spring) backwards;
@@ -566,15 +590,27 @@ hr {
 .auth-stamps > span:nth-child(4) {
   animation-delay: 270ms;
 }
+/* Acceso a pantalla completa: marca a un lado, formulario al otro. */
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.auth-layout {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
 .auth-panel {
   align-self: center;
-  max-width: 470px;
-  margin: 24px auto;
-  padding: 44px 40px;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 48px clamp(20px, 5vw, 48px);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .auth-panel > h1 {
   font-size: 2.1rem;
@@ -600,24 +636,32 @@ hr {
 
 /* ── Escritorio ──────────────────────────────────────────── */
 @media (min-width: 901px) {
+  /* Menú lateral a toda la altura, fijo al hacer scroll; la sesión, abajo. */
   .app-shell .sidebar {
-    margin: 12px 0 12px 12px;
-    height: calc(100dvh - 24px);
-    top: 12px;
-    border-radius: 28px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--shadow);
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    background: #fff;
+    border-right: 1px solid var(--border);
+    box-shadow: none;
+  }
+  /* La marca queda centrada en la misma franja de 56 px que la barra superior. */
+  .app-shell .sidebar {
+    padding-top: 10px;
+  }
+  .app-shell .sidebar > .brand {
+    min-height: 36px;
+    font-size: 1.35rem;
   }
   .app-shell .sidebar-bottom {
+    margin-top: auto;
     border-top-color: var(--border);
   }
   .app-shell .workspace-topbar {
-    margin: 12px 12px 0;
-    border-radius: 22px;
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 10px 30px -22px rgba(20, 27, 69, 0.4);
-    top: 12px;
+    margin: 0;
+    min-height: var(--nav-h);
   }
   .app-shell .workspace-content {
     padding-top: 32px;
@@ -650,19 +694,11 @@ hr {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 16px;
   }
-  .customer-header,
-  .public-page > header,
-  .auth-page > header {
-    margin: 12px auto 0;
-    max-width: 1268px;
-    width: calc(100% - 24px);
-    border: 1px solid var(--glass-border);
-    border-radius: 22px;
-    top: 12px;
-    box-shadow: 0 10px 30px -22px rgba(20, 27, 69, 0.4);
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .customer-header {
-    max-width: 1080px;
+  .auth-panel {
+    padding-block: 64px;
   }
 }
 @media (min-width: 1200px) {
@@ -673,37 +709,52 @@ hr {
 
 /* ── Móvil y tableta ─────────────────────────────────────── */
 @media (max-width: 900px) {
+  /* Barra superior sólida a todo el ancho: marca y restaurante en 52 px. */
   .app-shell .sidebar {
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid var(--glass-border);
-    border-radius: 24px;
-    margin: 10px 10px 0;
-    padding: 12px 14px;
-    gap: 12px;
-    box-shadow: var(--shadow);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: #fff;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    margin: 0;
+    padding: 0 14px;
+    column-gap: 10px;
+    row-gap: 0;
+    box-shadow: none;
+  }
+  .app-shell .sidebar > .brand {
+    min-height: var(--nav-h);
+    font-size: 1.25rem;
+  }
+  .app-shell .sidebar > .brand .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .app-shell .workspace-context {
+    align-self: center;
   }
   .workspace-context .input {
     border-radius: 9999px;
-    min-height: 42px;
+    min-height: 40px;
   }
-  /* Menú inferior flotante: a mano del pulgar. */
+  /* Menú inferior a mano del pulgar: sólido y a todo el ancho. */
   .app-shell .workspace-nav {
     position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 40;
     display: flex;
     gap: 2px;
-    padding: 6px;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
     overflow-x: auto;
-    border-radius: 26px;
-    background: rgba(20, 27, 69, 0.86);
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    box-shadow: 0 20px 40px -18px rgba(20, 27, 69, 0.7);
+    border-radius: 0;
+    background: var(--navy);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 -6px 18px -12px rgba(20, 27, 69, 0.5);
     scrollbar-width: none;
-    animation: ui-dock 520ms var(--ui-spring) backwards;
   }
   .app-shell .workspace-nav::-webkit-scrollbar {
     display: none;
@@ -713,11 +764,11 @@ hr {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    min-height: 56px;
-    padding: 8px 6px;
-    gap: 4px;
-    border-radius: 20px;
-    color: rgba(255, 255, 255, 0.72);
+    min-height: 44px;
+    padding: 4px 6px;
+    gap: 2px;
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.78);
     font-size: 0.65rem;
     letter-spacing: -0.01em;
     line-height: 1.15;
@@ -741,26 +792,43 @@ hr {
     display: none;
   }
   .app-shell .sidebar-bottom {
-    justify-content: flex-start;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: 6px;
   }
   .app-shell .sidebar-bottom .field-hint {
     display: none;
   }
+  /* Sesión en la misma fila: solo icono (el texto sigue siendo su nombre). */
+  .app-shell .sidebar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .app-shell .sidebar-bottom {
+    grid-column: auto;
+    order: 0;
+    flex-wrap: nowrap;
+  }
   .app-shell .sidebar-bottom button {
-    min-height: 36px;
-    padding: 6px 12px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
     border-radius: 9999px;
     background: rgba(27, 37, 89, 0.06);
-    font-size: 0.75rem;
+    font-size: 0;
+    gap: 0;
+  }
+  .app-shell .sidebar-bottom button svg {
+    width: 18px;
+    height: 18px;
   }
   /* El nombre del local ya está en el selector. */
   .app-shell .workspace-topbar {
     display: none;
   }
   .app-shell .workspace-content {
-    padding: 22px 14px 112px;
+    padding: 22px 14px calc(84px + env(safe-area-inset-bottom));
   }
   .app-shell:has(.workspace-nav > button:only-child) .workspace-content {
     padding-bottom: 40px;
@@ -773,14 +841,8 @@ hr {
   .app-shell .workspace-content .entity-row {
     padding: 14px 16px;
   }
-  .customer-header,
-  .public-page > header,
-  .auth-page > header {
-    margin: 10px 10px 0;
-    top: 10px;
-    border-radius: 22px;
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 10px 30px -22px rgba(20, 27, 69, 0.45);
+  :root {
+    --nav-h: 52px;
   }
   .ops-main > .button-row > .button,
   .ops-main > .button-row > button {
@@ -801,10 +863,10 @@ hr {
     padding-right: 14px;
   }
   .auth-panel {
-    width: auto;
-    margin: 16px 12px;
-    padding: 32px 22px;
-    border-radius: 28px;
+    align-self: stretch;
+    max-width: none;
+    margin: 0;
+    padding: 32px 20px 40px;
   }
   .standalone {
     padding: 24px 14px;
@@ -911,6 +973,386 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
   border-radius: 9999px;
 }
 
+/* ── Empleados: lista a un lado, alta e invitación al otro ── */
+.staff-layout {
+  display: grid;
+  gap: 20px;
+}
+.staff-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.staff-layout .panel,
+.staff-layout .notice {
+  margin: 0;
+}
+.staff-layout .panel {
+  padding: 24px;
+  border-radius: var(--radius);
+}
+.staff-layout .panel > h2 {
+  font-size: 1.125rem;
+}
+.staff-list {
+  min-width: 0;
+}
+.staff-list .entity-list {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Dentro de la card, cada persona es un bloque plano. */
+.staff-list .entity-row,
+.app-shell .workspace-content .staff-list .entity-row {
+  padding: 16px;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.staff-list .entity-row:hover {
+  transform: none;
+  box-shadow: none;
+}
+.staff-list .entity-row .entity-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.staff-list .entity-row .entity-main > * {
+  margin: 0;
+}
+.staff-list .entity-row .checkbox-field {
+  padding: 0;
+  min-height: 44px;
+  align-items: center;
+}
+.staff-list .empty {
+  min-height: 0;
+  padding: 32px 16px;
+}
+.staff-list .empty-symbol {
+  width: 56px;
+  height: 56px;
+}
+.staff-side .share-qr {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.staff-side .share-qr .stack {
+  width: 100%;
+  align-items: center;
+}
+/* Persona: datos a la izquierda, acciones a la derecha. */
+@media (min-width: 560px) {
+  .staff-list .entity-row.stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 16px;
+  }
+  .staff-list .entity-row.stack > .entity-main {
+    grid-row: span 2;
+  }
+  .staff-list .entity-row.stack > :not(.entity-main) {
+    justify-self: end;
+  }
+}
+@media (min-width: 1101px) {
+  .staff-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+    grid-template-areas: "list side";
+    gap: 24px;
+    align-items: start;
+  }
+  .staff-list {
+    grid-area: list;
+  }
+  .staff-side {
+    grid-area: side;
+    gap: 24px;
+  }
+  .staff-list .entity-list,
+  .app-shell .workspace-content .staff-list .entity-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Registro del empleado por invitación ────────────────── */
+.join-staff {
+  display: grid;
+  place-items: start center;
+  padding: clamp(20px, 5vw, 56px) clamp(14px, 4vw, 32px) 48px;
+}
+.join-staff > .loading {
+  min-height: 50dvh;
+}
+.join-card {
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+  padding: clamp(22px, 4vw, 36px);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  gap: 24px;
+  animation: ui-rise 460ms var(--ui-ease) backwards;
+}
+.join-card.notice {
+  max-width: 640px;
+  border-color: rgba(36, 97, 69, 0.2);
+  background: rgba(233, 248, 238, 0.95);
+}
+.join-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.join-card-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.join-card-head h1 {
+  font-size: clamp(1.4rem, 3.2vw, 1.85rem);
+  font-weight: 750;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.join-card-head p {
+  font-size: 0.9375rem;
+}
+.join-card-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.join-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.join-form {
+  gap: 20px;
+}
+.join-section {
+  margin: 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.join-section > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.join-section > .form-grid {
+  clear: both;
+  gap: 16px 20px;
+}
+.join-form > .button + .button {
+  margin-top: -8px;
+}
+@media (max-width: 680px) {
+  /* En el teléfono el formulario va de borde a borde, sin caja flotante. */
+  .join-staff {
+    padding: 0;
+    place-items: stretch;
+  }
+  .join-card {
+    min-height: calc(100dvh - var(--nav-h));
+    padding: 24px 18px 40px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .join-card.notice {
+    min-height: 0;
+    margin: 18px;
+    border-radius: 18px;
+  }
+  .join-staff-page > header {
+    box-shadow: none;
+  }
+  .join-staff-page > header .brand {
+    font-size: 1.15rem;
+  }
+  .join-staff-page > header .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .join-card-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+}
+
+/* ── Escáner: la cámara manda, los controles van encima ──── */
+.qr-scanner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: min(68dvh, 620px);
+  border-radius: var(--radius);
+  background: #0b1030;
+  color: #fff;
+  box-shadow: var(--shadow);
+  isolation: isolate;
+}
+.qr-scanner-head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  padding: 16px 20px 32px;
+  background: linear-gradient(rgba(11, 16, 48, 0.82), transparent);
+  pointer-events: none;
+}
+.qr-scanner-head h2 {
+  font-size: 1.0625rem;
+  color: #fff;
+}
+.qr-scanner-head p {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.78);
+}
+.qr-viewport {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.qr-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Marco centrado; la sombra enorme oscurece todo lo de fuera. */
+.qr-frame {
+  position: relative;
+  z-index: 1;
+  width: min(64vw, 56dvh, 300px);
+  aspect-ratio: 1;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  border-radius: 28px;
+  box-shadow: 0 0 0 100vmax rgba(5, 8, 30, 0.5);
+}
+.qr-frame::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border-radius: 20px;
+  border: 1px dashed rgba(217, 245, 122, 0.55);
+}
+.qr-status {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: rgba(11, 16, 48, 0.72);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qr-scanner-error {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: auto;
+  padding: 104px 20px 96px;
+  width: 100%;
+  max-width: 520px;
+}
+.qr-controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(11, 16, 48, 0.85));
+}
+/* La cámara ya está abierta: el botón que la abre sobra. */
+.ops-main:has(.qr-scanner) > .button-row {
+  display: none;
+}
+.qr-controls .button {
+  white-space: nowrap;
+  padding: 10px 18px;
+}
+.qr-controls .button-secondary {
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.94);
+  border-color: transparent;
+}
+@media (min-width: 901px) {
+  /* Con la cámara abierta, el área del escáner gana ancho. */
+  .ops-shell:has(.qr-scanner) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  /* En el móvil, la cámara ocupa toda la pantalla bajo la barra superior. */
+  .qr-scanner {
+    position: fixed;
+    inset: var(--nav-h) 0 0;
+    z-index: 45;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: ui-fade 200ms ease;
+  }
+  html:has(.qr-scanner) {
+    overflow: hidden;
+  }
+  .qr-controls .button {
+    flex: 1 1 0;
+    max-width: 220px;
+    width: auto;
+  }
+}
+@media (max-width: 480px) {
+  .qr-controls {
+    flex-direction: row;
+  }
+  .qr-scanner-error .button-row > .button {
+    width: 100%;
+  }
+}
+
 /* ── Animaciones ─────────────────────────────────────────── */
 @keyframes ui-rise {
   from {
@@ -938,12 +1380,6 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
 @keyframes ui-sheet {
   from {
     transform: translateY(100%);
-  }
-}
-@keyframes ui-dock {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
   }
 }
 @keyframes ui-stamp {

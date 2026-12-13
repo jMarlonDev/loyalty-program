@@ -14,7 +14,7 @@ export function Brand() {
       <span className="brand-mark">
         <Repeat2 size={22} />
       </span>
-      lealtad<span className="brand-dot">.</span>
+      lealtad
     </a>
   );
 }

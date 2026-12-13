@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, KeyRound, UserPlus } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { AccountSession } from '../components/account-session';
 import { Brand, ErrorNotice, Field, Loading } from '../components/common';
@@ -151,20 +151,27 @@ export function JoinStaffPage() {
   }
 
   return (
-    <div className="public-page">
+    <div className="public-page join-staff-page">
       <header>
         <Brand />
       </header>
-      <main id="main-content" className="standalone">
+      <main id="main-content" className="join-staff">
         {!checked || auth.loading ? (
           <Loading label="Comprobando la invitación…" />
         ) : !token || error ? (
-          <form className="stack" onSubmit={submitCode}>
-            <h1>Únete con un código</h1>
-            <p className="muted">
-              Escanea el QR de tu administrador o pega aquí el código o el
-              enlace de invitación.
-            </p>
+          <form className="join-card stack" onSubmit={submitCode}>
+            <div className="join-card-head">
+              <span className="join-card-icon" aria-hidden="true">
+                <KeyRound size={22} strokeWidth={1.75} />
+              </span>
+              <div>
+                <h1>Únete con un código</h1>
+                <p className="muted">
+                  Escanea el QR de tu administrador o pega aquí el código o el
+                  enlace de invitación.
+                </p>
+              </div>
+            </div>
             {error && (
               <>
                 <ErrorNotice error={error} />
@@ -192,18 +199,26 @@ export function JoinStaffPage() {
             </Button>
           </form>
         ) : joined ? (
-          <p className="notice notice-success" role="status">
+          <p className="join-card notice notice-success" role="status">
             Ya formas parte de {joined.restaurant_name} · Sucursal{' '}
             {joined.location_name}.
           </p>
         ) : !preview ? (
           <Loading label="Comprobando la invitación…" />
         ) : (
-          <div className="stack">
-            <h1>
-              Te invitan a {preview.restaurant_name} · Sucursal{' '}
-              {preview.location_name}
-            </h1>
+          <div className="join-card stack">
+            <div className="join-card-head">
+              <span className="join-card-icon" aria-hidden="true">
+                <UserPlus size={22} strokeWidth={1.75} />
+              </span>
+              <div>
+                <p className="join-eyebrow">Invitación al equipo</p>
+                <h1>
+                  Te invitan a {preview.restaurant_name} · Sucursal{' '}
+                  {preview.location_name}
+                </h1>
+              </div>
+            </div>
             {auth.user ? (
               accepting || confirmed ? (
                 <Loading label="Uniéndote al equipo…" />
@@ -220,72 +235,85 @@ export function JoinStaffPage() {
                 </AccountSession>
               )
             ) : (
-              <form className="stack" onSubmit={(event) => void submit(event)}>
+              <form
+                className="join-form stack"
+                onSubmit={(event) => void submit(event)}
+              >
                 <p className="muted">
                   {mode === 'signup'
                     ? 'Crea tu cuenta para unirte.'
                     : 'Entra con tu cuenta para unirte.'}
                 </p>
                 {mode === 'signup' && (
-                  <Field label="Nombre completo">
-                    {(id) => (
-                      <Input
-                        id={id}
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        required
-                        autoComplete="name"
-                      />
-                    )}
-                  </Field>
+                  <fieldset className="join-section">
+                    <legend>Tus datos</legend>
+                    <div className="form-grid">
+                      <Field label="Nombre completo">
+                        {(id) => (
+                          <Input
+                            id={id}
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            required
+                            autoComplete="name"
+                          />
+                        )}
+                      </Field>
+                      <Field label="Celular (opcional)">
+                        {(id) => (
+                          <Input
+                            id={id}
+                            type="tel"
+                            inputMode="tel"
+                            placeholder="+50370001111"
+                            value={phone}
+                            onChange={(event) => setPhone(event.target.value)}
+                            autoComplete="tel"
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  </fieldset>
                 )}
-                <Field label="Correo electrónico">
-                  {(id) => (
-                    <Input
-                      id={id}
-                      type="email"
-                      inputMode="email"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                      autoComplete="email"
-                    />
-                  )}
-                </Field>
-                <Field label="Contraseña">
-                  {(id) => (
-                    <Input
-                      id={id}
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      minLength={mode === 'signup' ? 8 : undefined}
-                      autoComplete={
-                        mode === 'signup' ? 'new-password' : 'current-password'
-                      }
-                    />
-                  )}
-                </Field>
-                {mode === 'signup' && (
-                  <Field label="Celular (opcional)">
-                    {(id) => (
-                      <Input
-                        id={id}
-                        type="tel"
-                        inputMode="tel"
-                        placeholder="+50370001111"
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        autoComplete="tel"
-                      />
-                    )}
-                  </Field>
-                )}
+                <fieldset className="join-section">
+                  <legend>Acceso</legend>
+                  <div className="form-grid">
+                    <Field label="Correo electrónico">
+                      {(id) => (
+                        <Input
+                          id={id}
+                          type="email"
+                          inputMode="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          required
+                          autoComplete="email"
+                        />
+                      )}
+                    </Field>
+                    <Field label="Contraseña">
+                      {(id) => (
+                        <Input
+                          id={id}
+                          type="password"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          required
+                          minLength={mode === 'signup' ? 8 : undefined}
+                          autoComplete={
+                            mode === 'signup'
+                              ? 'new-password'
+                              : 'current-password'
+                          }
+                        />
+                      )}
+                    </Field>
+                  </div>
+                </fieldset>
                 <ErrorNotice error={formError} />
-                <Button disabled={busy} type="submit">
+                <Button disabled={busy} type="submit" className="full-width">
                   {busy
                     ? 'Un momento…'
                     : mode === 'signup'
