@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { exampleProgram, LoyaltyCard } from '../../src/components/loyalty-card';
 import { Button } from '../../src/components/ui/button';
 import { Dialog } from '../../src/components/ui/dialog';
@@ -116,5 +116,20 @@ describe('tarjeta digital y accesibilidad', () => {
     expect(screen.getAllByRole('button', { name: /Ir al paso/ })).toHaveLength(
       4,
     );
+  });
+  it('LANDING el primer clic en el premio celebra aunque la página acabe de cargar', () => {
+    // performance.now() < 1,5 s justo al abrir la página (como en el CI).
+    const now = vi.spyOn(performance, 'now').mockReturnValue(200);
+    try {
+      render(<LandingPage />);
+      fireEvent.click(
+        screen.getByRole('button', { name: /Actívalo para celebrar/ }),
+      );
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '¡Premio desbloqueado!',
+      );
+    } finally {
+      now.mockRestore();
+    }
   });
 });

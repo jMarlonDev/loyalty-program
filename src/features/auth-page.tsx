@@ -32,6 +32,11 @@ export function AuthPage() {
         ? (params.get('mode') ?? 'login')
         : 'login',
     );
+  }, [local]);
+  // Solo al montar: si dependiera de `local`, al llegar el proveedor pisaría
+  // el destino que la persona ya eligió («Mis tarjetas» / «Administrar»).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
     const destination = params.get('next');
     setNext(safeReturnTo(destination));
     setFixedDestination(
@@ -47,7 +52,7 @@ export function AuthPage() {
     };
     const callbackError = callbackErrors[params.get('error') ?? ''];
     if (callbackError) setError(new Error(callbackError));
-  }, [local]);
+  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);

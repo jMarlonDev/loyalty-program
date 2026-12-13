@@ -122,7 +122,7 @@ type Particle = {
  * ticks 180. Como mucho un disparo cada `throttleMs`.
  */
 export function useConfetti(throttleMs = 1500) {
-  const last = useRef(0);
+  const last = useRef(Number.NEGATIVE_INFINITY);
   const cleanup = useRef<() => void>(() => {});
   useEffect(() => () => cleanup.current(), []);
   return useCallback(
