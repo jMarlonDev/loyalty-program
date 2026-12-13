@@ -1,7 +1,7 @@
 /*
  * Tema «glass» de toda la app (admin, empleado y cliente), coherente con la
  * portada. Se carga el último: solo cambia el aspecto y la distribución, no
- * el marcado. Lo caro (backdrop-filter) solo en barras fijas; los paneles
+ * el marcado. backdrop-filter solo en la barra inferior del móvil y en el fondo de los diálogos; los paneles
  * imitan el vidrio con blanco translúcido, borde claro y sombra suave.
  */
 :root {
@@ -30,7 +30,6 @@
 }
 body {
   background: var(--paper);
-  text-rendering: optimizeLegibility;
 }
 /* Fondo con luz de color, fijo y sin filtros (barato de pintar). */
 body::before {
@@ -459,9 +458,8 @@ hr {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  /* Casi opaca y sin backdrop-filter: desenfocar en cada scroll es caro sin GPU. */
+  background: rgba(250, 251, 255, 0.94);
   border-bottom: 1px solid rgba(226, 229, 241, 0.7);
 }
 .workspace-topbar > span {
@@ -509,7 +507,8 @@ hr {
   min-height: 64px;
   font-size: 1.0625rem;
   border-radius: 9999px;
-  animation: ui-glow 2.8s ease-in-out infinite;
+  /* Tres pulsos al entrar y quieto después: sin repintar la pantalla sin fin. */
+  animation: ui-glow 2.4s ease-in-out 600ms 3;
 }
 .ops-guide {
   border-radius: var(--radius);
@@ -528,9 +527,7 @@ hr {
   top: 0;
   z-index: 30;
   border-bottom: 1px solid rgba(226, 229, 241, 0.7);
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  background: rgba(250, 251, 255, 0.94);
 }
 .customer-header nav > a,
 .auth-page > header > .text-link {

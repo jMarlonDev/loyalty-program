@@ -20,6 +20,24 @@ const customerCookie = useHttps
 const password = 'Prueba-123456';
 
 async function accessible(page: Page) {
+  // Espera los fundidos de entrada: a mitad de uno axe mide colores mezclados
+  // con el fondo y reporta contrastes falsos (pasaba en el runner lento del CI).
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const effect = animation.effect;
+          return (
+            effect instanceof KeyframeEffect &&
+            effect.getComputedTiming().iterations !==
+              Number.POSITIVE_INFINITY &&
+            effect.getKeyframes().some((frame) => 'opacity' in frame)
+          );
+        })
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
