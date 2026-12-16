@@ -35,6 +35,7 @@ Negocio: `restaurants`, `locations` (sucursales), `loyalty_programs`. Personal: 
 - `npm run seed` (opcional, datos de ejemplo; imprime los accesos). La base local empieza vacía: las cuentas se crean desde la app (`PRUEBAS.md`)
 - `npm run check` (lint + tipos + unit) · `npm run test:db -- --sequence.shuffle` (PostgreSQL temporal en Docker)
 - `npm run build` · `npm run generate` (Drizzle) · `npm run db:check` · `npm run test:browser:production`
+- `npm run db:reset-pruebas` (muestra qué borraría) · `npm run db:reset-pruebas -- --si` (copia en `backups/` y deja solo las cuentas de admin y `roles`; usa el `.env`, que es PRODUCCIÓN). Solo cuando el usuario diga «ejecuta el script».
 - `npm run build:render` (env:check + build + migraciones; lo ejecuta Render) · `npm run migrate:deploy -- --check` (solo lee lo pendiente)
 - No usar `drizzle push`, no apuntar los tests al `.env` real y no migrar remoto sin autorización.
 

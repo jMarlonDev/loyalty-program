@@ -25,6 +25,7 @@
     "generate": "npm run generate --workspace backend",
     "migrate": "npm run migrate --workspace backend",
     "migrate:deploy": "node --import tsx backend/scripts/migrate-deploy.ts",
+    "db:reset-pruebas": "node --import tsx backend/scripts/reset-pruebas.ts",
     "build:render": "npm run env:check -- --public && npm run build && npm run migrate:deploy",
     "db:check": "npm run db:check --workspace backend",
     "test:browser:db": "node backend/scripts/test-db.mjs --browser",
