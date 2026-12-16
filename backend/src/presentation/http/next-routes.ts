@@ -165,7 +165,13 @@ export function createNextRoutes({
     });
     issueSession(context, claimed);
     return context.json(
-      { data: { phone_changed: claimed.phone_changed, card: claimed.card } },
+      {
+        data: {
+          phone_changed: claimed.phone_changed,
+          recovered: claimed.recovered,
+          card: claimed.card,
+        },
+      },
       201,
     );
   });

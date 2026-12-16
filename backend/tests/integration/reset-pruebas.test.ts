@@ -67,14 +67,16 @@ describe('RESET-PRUEBAS: limpiar la base para una ronda de pruebas', () => {
   it('sin ninguna cuenta de admin no borra nada', async () => {
     const client = await database.pool.connect();
     try {
+      // No depende del orden: parte de lo que haya y quita todas las contraseñas.
       await client.query('UPDATE users SET password_hash=NULL');
       await client.query(
         "INSERT INTO users(id,full_name,phone,status,created_at,updated_at) VALUES(gen_random_uuid(),'Cliente','+573009998877','active',now(),now())",
       );
+      const users = await count('SELECT count(*)::int AS n FROM users');
       await expect(resetTestData(client)).rejects.toThrow(
         /No hay ninguna cuenta de administrador/,
       );
-      expect(await count('SELECT count(*)::int AS n FROM users')).toBe(2);
+      expect(await count('SELECT count(*)::int AS n FROM users')).toBe(users);
     } finally {
       client.release();
     }

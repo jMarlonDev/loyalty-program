@@ -85,8 +85,11 @@ vi.mock('../../src/lib/api', () => ({
               phone: '+573001234567',
               phone_masked: '••• 45 67',
               joined_at: '2026-01-01T00:00:00Z',
-              closed_at: null,
-              close_reason: null,
+              closed_at:
+                state.status === 'closed' ? '2026-01-05T00:00:00Z' : null,
+              purge_at:
+                state.status === 'closed' ? '2026-01-15T00:00:00Z' : null,
+              close_reason: state.status === 'closed' ? 'customer_exit' : null,
               is_reenrollment: true,
               previous_cards_count: 2,
               purchases: [],
@@ -152,6 +155,27 @@ describe('renovación de dispositivo', () => {
     render(<TransferPage />);
     expect(await screen.findByText(/quedó con tu número nuevo/)).toBeVisible();
   });
+  it('al recuperar una tarjeta cerrada avisa que empieza desde cero', async () => {
+    window.history.replaceState({}, '', '/transfer#token=recover-tok');
+    state.claim.mockResolvedValue({
+      recovered: true,
+      phone_changed: false,
+      card: {
+        id: 'c10',
+        program_name: 'Club',
+        balance: 0,
+        target: 5,
+        cycle: { stamps: 0, target: 5 },
+      },
+    });
+    render(<TransferPage />);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Tu tarjeta nueva está lista',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(/Empiezas desde cero/)).toBeVisible();
+  });
 });
 describe('administración de tarjetas', () => {
   it('lista con badge de reinscripción y genera el QR en Renovar tarjeta', async () => {
@@ -201,14 +225,29 @@ describe('administración de tarjetas', () => {
       }),
     );
   });
-  it('una tarjeta cerrada (antigua) no ofrece renovar', async () => {
+  it('una tarjeta cerrada muestra hasta cuándo se puede recuperar y genera el QR de recuperación', async () => {
     state.status = 'closed';
+    state.transfer.mockResolvedValue({
+      token: 't3',
+      url: 'https://x.test/transfer#token=t3',
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+      phone_changed: false,
+      recovery: true,
+    });
     render(<CardsPanel restaurantId="r1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
-    await screen.findByText(/Cerrada/);
     expect(
-      screen.queryByRole('heading', { name: 'Renovar tarjeta' }),
-    ).toBeNull();
+      await screen.findByText(/Puedes recuperar su tarjeta/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Recuperar tarjeta' }),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Generar QR de recuperación' }),
+    );
+    expect(await screen.findByTestId('qr-value')).toHaveTextContent(
+      'https://x.test/transfer#token=t3',
+    );
   });
   it('en móvil muestra la lista y no la tabla', () => {
     render(<CardsPanel restaurantId="r1" />);

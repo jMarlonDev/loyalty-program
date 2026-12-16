@@ -52,11 +52,12 @@ Para simular «otro dispositivo» puedes usar otro navegador o una ventana priva
 | 7 | Navegador B | Escribir `300 123 4567` | ❌ El mismo rechazo: los dos formatos son el mismo número. |
 | 8 | Navegador C | Intentar el alta 6 veces en menos de una hora con números al azar | Del intento 6 en adelante: ❌ «Demasiados intentos. Intenta más tarde.» |
 | 9 | PC (empleado) | Sumar 2 sellos a Ana | El celular A muestra 2 sellos. |
-| 10 | Celular A | Perfil → «Salir del programa» | Primera confirmación «Tu tarjeta se borrará con sus N sellos» y, si tiene premios, el aviso «Tienes N premio(s) sin reclamar y lo vas a perder». |
+| 10 | Celular A | Perfil → «Salir del programa» | Primera confirmación «Vas a perder tus N sellos» y, si tiene premios, el aviso «Tienes N premio(s) sin reclamar y lo vas a perder». La segunda avisa que el local puede darle una tarjeta nueva durante 10 días. |
 | 11 | Celular A | Segunda confirmación | «Saliste del programa». Al recargar ya no se ve la tarjeta y al escanear el QR aparece de nuevo el formulario. |
-| 12 | PC (admin) | «Tarjetas» | La tarjeta de Ana **ya no aparece**: al salir se borra con sus sellos, premios y compras (solo queda la auditoría). |
-| 13 | Celular A | Escribir `300 123 4567` | Se crea una tarjeta nueva desde cero (0 sellos), sin aviso de reinscripción. |
-| 14 | PC (admin) | «Tarjetas» | La nueva tarjeta de Ana está **Activa**, sin historial anterior. |
+| 12 | PC (admin o empleado) | «Tarjetas» | La tarjeta de Ana aparece **Cerrada**, con «Se borra el …» (10 días después del cierre). En el detalle: «Recuperar tarjeta». |
+| 12b | PC → Celular A | «Recuperar tarjeta» → «Generar QR de recuperación» → escanearlo con el celular de Ana | «Tu tarjeta nueva está lista. Empiezas desde cero». En «Tarjetas» la nueva está **Activa** con «Reinscrito» y la cerrada sigue listada hasta su fecha de borrado. Repetirlo da ❌ «ya tiene una tarjeta activa». |
+| 13 | Celular B (Beto, tras salir) | Escanear el QR del local y escribir su mismo número | Se crea una tarjeta nueva desde cero y su tarjeta cerrada desaparece de «Tarjetas» en ese momento. |
+| 14 | PC (admin) | «Tarjetas» | La nueva tarjeta de Beto está **Activa**, sin historial anterior. |
 | 15 | Dos navegadores a la vez | Alta simultánea con `310 555 0001` (Beto) | Uno recibe la tarjeta y el otro ❌ «Este número ya tiene una tarjeta activa». En el admin hay una sola tarjeta activa de Beto. |
 
 ### Renovar tarjeta (celular nuevo o número nuevo)
@@ -73,4 +74,4 @@ Para simular «otro dispositivo» puedes usar otro navegador o una ventana priva
 | 23 | PC (empleado) | «Renovar tarjeta» → marcar «El cliente cambió de número» → escribir un número que ya tiene tarjeta activa | ❌ «Ese número ya tiene una tarjeta activa en el programa.» |
 | 24 | PC (empleado) | Lo mismo con un número libre (`311 222 3344`) y escanear el QR con el celular del cliente | «…y quedó con tu número nuevo». En «Tarjetas» la tarjeta aparece con el número nuevo y los mismos sellos; el número anterior queda libre para inscribirse desde cero. |
 
-Todos los pasos dejan rastro en la auditoría: `CARD_CREATED`, `ENROLL_REJECTED_ACTIVE`, `CARD_CLOSED` (con `deleted: true`), `CARD_TRANSFER_ISSUED` y `CARD_TRANSFERRED` (con `phone_changed`).
+Todos los pasos dejan rastro en la auditoría: `CARD_CREATED`, `ENROLL_REJECTED_ACTIVE`, `CARD_CLOSED` (con `purge_at`), `CARD_TRANSFER_ISSUED` (con `recovery`), `CARD_TRANSFERRED` (con `phone_changed`) y `CARD_RECOVERED`.

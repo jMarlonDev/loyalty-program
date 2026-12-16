@@ -112,6 +112,7 @@ const schemas: Record<string, Schema> = {
   TransferClaimInput: object({ token }),
   TransferClaimResult: object({
     phone_changed: { type: 'boolean' },
+    recovered: { type: 'boolean' },
     card: ref('CustomerCard'),
   }),
   CardRenewalInput: object({ phone, country }, []),
@@ -120,6 +121,7 @@ const schemas: Record<string, Schema> = {
     url: string(2048),
     expires_at: date,
     phone_changed: { type: 'boolean' },
+    recovery: { type: 'boolean' },
   }),
   RestaurantCardSummary: object({
     card_id: uuid,
@@ -128,6 +130,7 @@ const schemas: Record<string, Schema> = {
     status: enumeration('active', 'closed'),
     joined_at: date,
     closed_at: nullable(date),
+    purge_at: nullable(date),
     is_reenrollment: { type: 'boolean' },
     previous_cards_count: integer(),
     phone_masked: string(32),
@@ -142,6 +145,7 @@ const schemas: Record<string, Schema> = {
     phone_masked: nullable(string(32)),
     joined_at: date,
     closed_at: nullable(date),
+    purge_at: nullable(date),
     close_reason: nullable(string(40)),
     is_reenrollment: { type: 'boolean' },
     previous_cards_count: integer(),
@@ -644,7 +648,7 @@ operation({
   path: '/api/v1/customer/transfers/claim',
   id: 'claimCardTransfer',
   summary:
-    'Consumir el QR de renovación (un uso, 10 min): pasa la tarjeta a este celular y, si se pidió, al número nuevo; revoca los dispositivos anteriores',
+    'Consumir el QR de renovación (un uso, 10 min): pasa la tarjeta activa a este celular (y al número nuevo si se pidió) o, si estaba cerrada, crea una tarjeta nueva desde cero',
   auth: 'device',
   input: 'TransferClaimInput',
   output: 'TransferClaimResult',
@@ -657,7 +661,7 @@ operation({
   path: '/api/v1/restaurants/{restaurantId}/cards',
   id: 'restaurantCards',
   summary:
-    'Tarjetas activas del restaurante (las cerradas se borran) para dueño y empleados; teléfono enmascarado',
+    'Tarjetas activas y cerradas en su periodo de gracia (10 días, `purge_at`) para dueño y empleados; teléfono enmascarado',
   auth: 'owner',
   output: 'RestaurantCardSummary',
   list: true,
