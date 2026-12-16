@@ -54,7 +54,10 @@ export function ProgramsPanel({
         title="Tarjetas de lealtad"
         description="Pequeños detalles que hacen que tus clientes vuelvan."
         action={
-          canManage && (
+          // Sin tarjetas solo se ofrece «Crear mi primera tarjeta» (centro);
+          // con al menos una, el encabezado permite crear más.
+          canManage &&
+          query.items.length > 0 && (
             <Button onClick={() => setEditing('new')}>
               <Plus size={18} />
               Crear tarjeta
