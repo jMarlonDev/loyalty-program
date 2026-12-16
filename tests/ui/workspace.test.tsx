@@ -188,7 +188,8 @@ describe('permisos de presentación', () => {
     expect(
       screen.getByRole('heading', { name: 'Tarjetas de lealtad' }),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Crear tarjeta' })).toBeNull();
+    // Crear la tarjeta es lo principal del programa: siempre en el encabezado.
+    expect(screen.getByRole('button', { name: 'Crear tarjeta' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Crear mi primera tarjeta' }),
     ).toBeVisible();

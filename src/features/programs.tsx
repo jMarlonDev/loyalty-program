@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Palette, QrCode } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Palette, Plus, QrCode } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import {
   Empty,
@@ -53,6 +53,14 @@ export function ProgramsPanel({
       <PageTitle
         title="Tarjetas de lealtad"
         description="Pequeños detalles que hacen que tus clientes vuelvan."
+        action={
+          canManage && (
+            <Button onClick={() => setEditing('new')}>
+              <Plus size={18} />
+              Crear tarjeta
+            </Button>
+          )
+        }
       />
       <ErrorNotice error={query.error} retry={() => void query.refetch()} />
       {query.isLoading && <Loading />}
