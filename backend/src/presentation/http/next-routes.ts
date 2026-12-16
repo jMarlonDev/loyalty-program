@@ -164,7 +164,10 @@ export function createNextRoutes({
       userAgent: context.req.header('user-agent'),
     });
     issueSession(context, claimed);
-    return context.json({ data: { card: claimed.card } }, 201);
+    return context.json(
+      { data: { phone_changed: claimed.phone_changed, card: claimed.card } },
+      201,
+    );
   });
 
   routes.get('/restaurants/:restaurantId/cards', async (context) => {
@@ -197,12 +200,18 @@ export function createNextRoutes({
     async (context) => {
       mutationOrigin(context);
       const actor = await account(context);
+      // RENEW-001: el número nuevo es opcional; sin cuerpo solo cambia el celular.
+      const body = context.req.header('content-type')
+        ? await json(context.req.raw)
+        : {};
+      requireOnly(body, ['phone', 'country']);
       return context.json(
         {
           data: await repository.createTransfer(
             actor.id,
             requireNextUuid(context.req.param('restaurantId')),
             requireNextUuid(context.req.param('cardId')),
+            { phone: body.phone, country: body.country ?? 'CO' },
           ),
         },
         201,

@@ -1029,34 +1029,7 @@ export class PgNextRepository {
           [card.membership_id],
         )
       ).rows.map((row) => row.id);
-      const now = this.now();
-      await client.query(
-        "UPDATE memberships SET status='closed',closed_at=$2,close_reason='customer_exit' WHERE id=$1",
-        [card.membership_id, now],
-      );
-      await client.query(
-        "UPDATE loyalty_cards SET status='closed' WHERE id=$1",
-        [card.id],
-      );
-      if (pending.length) {
-        await client.query(
-          "UPDATE rewards SET status='cancelled' WHERE id = ANY($1::uuid[])",
-          [pending],
-        );
-        await client.query(
-          "UPDATE reward_vouchers SET status='revoked' WHERE reward_id = ANY($1::uuid[]) AND status='active'",
-          [pending],
-        );
-      }
-      await client.query(
-        'UPDATE customer_sessions SET revoked_at=$3 WHERE (card_id=$1 OR id=$2) AND revoked_at IS NULL',
-        [card.id, principal.session_id, now],
-      );
-      await client.query(
-        'UPDATE card_transfers SET expires_at=$2 WHERE card_id=$1 AND consumed_at IS NULL AND expires_at>$2',
-        [card.id, now],
-      );
-      await this.addEvent(client, card, 'card.changed');
+      await this.deleteMembership(client, card.membership_id, card.id);
       await this.audit(client, {
         actor: card.customer_id,
         restaurant: card.restaurant_id,
@@ -1067,43 +1040,92 @@ export class PgNextRepository {
           stamps_lost: stampsLost,
           rewards_lost: pending.length,
           reward_ids: pending,
+          deleted: true,
+          phone: card.customer_phone ? maskPhone(card.customer_phone) : null,
         },
       });
       return { stamps_lost: stampsLost, rewards_lost: pending.length };
     });
   }
 
-  /** Dueño o empleado con permiso explícito de transferencia en ese restaurante. */
-  private async transferAgent(
+  /**
+   * RENEW-001: «Salir del programa» borra la tarjeta y todo lo que cuelga de
+   * ella (ciclos, compras, premios, sesiones). Solo queda la auditoría y la
+   * fila del cliente (su teléfono), a la que apunta `audit_events.actor_id`.
+   */
+  private async deleteMembership(
+    client: PoolClient,
+    membershipId: string,
+    cardId: string,
+  ) {
+    const byCard = [
+      'DELETE FROM customer_event_leases WHERE session_id IN (SELECT id FROM customer_sessions WHERE card_id=$1)',
+      'DELETE FROM customer_sessions WHERE card_id=$1',
+      'DELETE FROM card_transfers WHERE card_id=$1',
+      'DELETE FROM closure_consents WHERE card_id=$1',
+      'DELETE FROM card_events_outbox WHERE card_id=$1',
+    ];
+    const byMembership = [
+      'DELETE FROM loyalty_ledger_entries WHERE membership_id=$1',
+      'DELETE FROM reward_purchase_allocations WHERE membership_id=$1',
+      'DELETE FROM reward_vouchers WHERE reward_id IN (SELECT id FROM rewards WHERE membership_id=$1)',
+      'DELETE FROM reward_deliveries WHERE reward_id IN (SELECT id FROM rewards WHERE membership_id=$1)',
+      'DELETE FROM rewards WHERE membership_id=$1',
+      'DELETE FROM loyalty_cycles WHERE membership_id=$1',
+      'DELETE FROM purchases WHERE membership_id=$1',
+    ];
+    for (const statement of byCard) await client.query(statement, [cardId]);
+    for (const statement of byMembership)
+      await client.query(statement, [membershipId]);
+    await client.query('DELETE FROM loyalty_cards WHERE id=$1', [cardId]);
+    await client.query('DELETE FROM memberships WHERE id=$1', [membershipId]);
+  }
+
+  /** Dueño/admin o empleado activo en ese restaurante. */
+  private async restaurantStaff(
     client: PoolClient,
     userId: string,
     restaurantId: string,
-  ): Promise<void> {
+  ): Promise<{ isManager: boolean }> {
     try {
       await this.owner(client, userId, restaurantId);
-      return;
+      return { isManager: true };
     } catch (error) {
       if (!(error instanceof AppError) || error.status !== 403) throw error;
     }
-    const allowed = (
+    const active = (
       await client.query(
-        "SELECT 1 FROM restaurant_employees WHERE user_id=$1 AND restaurant_id=$2 AND status='active' AND can_transfer_cards",
+        "SELECT 1 FROM restaurant_employees WHERE user_id=$1 AND restaurant_id=$2 AND status='active'",
         [userId, restaurantId],
       )
     ).rowCount;
-    if (!allowed) throw forbidden();
+    if (!active) throw forbidden();
+    return { isManager: false };
   }
 
-  /** Emite un QR de un solo uso (10 min) para mover la tarjeta a otro dispositivo. */
+  /**
+   * RENEW-001: renovar tarjeta. Emite un QR de un solo uso (10 min) que pasa la
+   * tarjeta activa, con sus sellos y premios, a otro celular y, si se indica,
+   * a un número nuevo. Lo puede emitir el dueño o cualquier empleado activo.
+   */
   async createTransfer(
     userId: string,
     restaurantId: string,
     cardId: string,
-  ): Promise<{ token: string; url: string; expires_at: string }> {
+    renewal: { phone?: unknown; country?: unknown } = {},
+  ): Promise<{
+    token: string;
+    url: string;
+    expires_at: string;
+    phone_changed: boolean;
+  }> {
     return withTransaction(this.pool, async (client) => {
-      await this.transferAgent(client, userId, restaurantId);
+      await this.restaurantStaff(client, userId, restaurantId);
       const card = await this.card(client, cardId, restaurantId);
       await this.activeCard(card);
+      const target = this.renewalPhone(card, renewal);
+      if (target)
+        await this.ensurePhoneFree(client, target.phone, card.program_id);
       const now = this.now();
       await client.query(
         'UPDATE card_transfers SET expires_at=$2 WHERE card_id=$1 AND consumed_at IS NULL AND expires_at>$2',
@@ -1113,31 +1135,88 @@ export class PgNextRepository {
       const expires = new Date(now.getTime() + TRANSFER_MINUTES * 60 * 1000);
       const id = randomUUID();
       await client.query(
-        `INSERT INTO card_transfers(id,card_id,token_hash,created_by,expires_at,created_at)
-         VALUES($1,$2,$3,$4,$5,$6)`,
-        [id, card.id, hash(token), userId, expires, now],
+        `INSERT INTO card_transfers(id,card_id,token_hash,created_by,expires_at,created_at,new_phone,new_country)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          id,
+          card.id,
+          hash(token),
+          userId,
+          expires,
+          now,
+          target?.phone ?? null,
+          target?.country ?? null,
+        ],
       );
       await this.audit(client, {
         actor: userId,
         restaurant: restaurantId,
         action: 'CARD_TRANSFER_ISSUED',
         resource: card.membership_id,
-        details: { card_id: card.id, transfer_id: id },
+        details: {
+          card_id: card.id,
+          transfer_id: id,
+          phone_changed: target !== null,
+          ...(target ? { new_phone: maskPhone(target.phone) } : {}),
+        },
       });
       return {
         token,
         url: `${this.origin}/transfer#token=${token}`,
         expires_at: expires.toISOString(),
+        phone_changed: target !== null,
       };
     });
   }
 
-  /** Consume el QR de transferencia: revoca dispositivos anteriores y abre sesión aquí. */
+  /** Número nuevo normalizado, o null si no se pidió o es el mismo de la tarjeta. */
+  private renewalPhone(
+    card: CardRow,
+    renewal: { phone?: unknown; country?: unknown },
+  ): { phone: string; country: string } | null {
+    if (
+      renewal.phone === undefined ||
+      renewal.phone === null ||
+      renewal.phone === ''
+    )
+      return null;
+    const phone = normalizePhone(renewal.phone, renewal.country);
+    if (phone === card.customer_phone) return null;
+    return { phone, country: String(renewal.country).toUpperCase() };
+  }
+
+  /** El número nuevo no puede tener ya una tarjeta abierta en el programa. */
+  private async ensurePhoneFree(
+    client: PoolClient,
+    phone: string,
+    programId: string,
+  ) {
+    const taken = (
+      await client.query(
+        `SELECT 1 FROM memberships m JOIN customers c ON c.id=m.user_id
+         WHERE c.phone=$1 AND m.program_id=$2 AND m.status<>'closed'`,
+        [phone, programId],
+      )
+    ).rowCount;
+    if (taken)
+      throw new AppError(
+        409,
+        'CARD_ALREADY_ACTIVE',
+        'Ese número ya tiene una tarjeta activa en el programa.',
+      );
+  }
+
+  /** Consume el QR de renovación: revoca los dispositivos anteriores, cambia el número si se pidió y abre sesión aquí. */
   async claimTransfer(input: {
     token: string;
     currentSessionId?: string | undefined;
     userAgent?: string | undefined;
-  }): Promise<{ token: string; expires_at: string; card: CardView }> {
+  }): Promise<{
+    token: string;
+    expires_at: string;
+    phone_changed: boolean;
+    card: CardView;
+  }> {
     return withTransaction(this.pool, async (client) => {
       const transfer = (
         await client.query<{
@@ -1146,8 +1225,10 @@ export class PgNextRepository {
           created_by: string;
           expires_at: Date;
           consumed_at: Date | null;
+          new_phone: string | null;
+          new_country: string | null;
         }>(
-          'SELECT id,card_id,created_by,expires_at,consumed_at FROM card_transfers WHERE token_hash=$1 FOR UPDATE',
+          'SELECT id,card_id,created_by,expires_at,consumed_at,new_phone,new_country FROM card_transfers WHERE token_hash=$1 FOR UPDATE',
           [hash(input.token)],
         )
       ).rows[0];
@@ -1156,9 +1237,9 @@ export class PgNextRepository {
         throw new AppError(
           409,
           'TRANSFER_INVALID',
-          'El código de transferencia no es válido o venció.',
+          'El código de renovación no es válido o venció.',
         );
-      const card = await this.card(client, transfer.card_id);
+      let card = await this.card(client, transfer.card_id);
       await this.activeCard(card);
       await client.query(
         'UPDATE card_transfers SET consumed_at=$2 WHERE id=$1',
@@ -1170,6 +1251,18 @@ export class PgNextRepository {
            AND (card_id=$1 OR (card_id IS NULL AND customer_id=$2) OR id=$3::uuid)`,
         [card.id, card.customer_id, input.currentSessionId ?? null, now],
       );
+      const phoneChanged =
+        transfer.new_phone !== null &&
+        transfer.new_phone !== card.customer_phone;
+      if (phoneChanged && transfer.new_phone) {
+        await this.moveToPhone(
+          client,
+          card,
+          transfer.new_phone,
+          transfer.new_country ?? 'CO',
+        );
+        card = await this.card(client, card.id);
+      }
       const session = await this.deviceSession(
         client,
         card.customer_id,
@@ -1185,13 +1278,62 @@ export class PgNextRepository {
           card_id: card.id,
           transfer_id: transfer.id,
           sessions_revoked: revoked.rowCount ?? 0,
+          phone_changed: phoneChanged,
         },
       });
-      return { ...session, card: await this.view(client, card) };
+      if (phoneChanged) await this.addEvent(client, card, 'card.changed');
+      return {
+        ...session,
+        phone_changed: phoneChanged,
+        card: await this.view(client, card),
+      };
     });
   }
 
-  /** Lista de tarjetas para el admin (o búsqueda por teléfono para quien transfiere). */
+  /**
+   * Pasa la membresía (con sus sellos, ciclos y premios) al cliente del número
+   * nuevo, creándolo si no existe. El cliente es global (teléfono único), por
+   * eso se mueve la membresía y no se cambia el teléfono del cliente anterior.
+   */
+  private async moveToPhone(
+    client: PoolClient,
+    card: CardRow,
+    phone: string,
+    country: string,
+  ) {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      `customer:${phone}`,
+    ]);
+    await this.ensurePhoneFree(client, phone, card.program_id);
+    let customer = (
+      await client.query<{ id: string; status: string }>(
+        'SELECT id,status FROM customers WHERE phone=$1',
+        [phone],
+      )
+    ).rows[0];
+    if (customer && customer.status !== 'active') throw forbidden();
+    if (!customer) {
+      const id = randomUUID();
+      const now = this.now();
+      await client.query(
+        `INSERT INTO users(id,full_name,phone,status,created_at,updated_at)
+         VALUES($1,'Cliente',$2,'active',$3,$3)`,
+        [id, phone, now],
+      );
+      await client.query(
+        `INSERT INTO customers(id,phone,country,status,created_at,updated_at)
+         VALUES($1,$2,$3,'active',$4,$4)`,
+        [id, phone, country, now],
+      );
+      customer = { id, status: 'active' };
+    }
+    await client.query('UPDATE memberships SET user_id=$2 WHERE id=$1', [
+      card.membership_id,
+      customer.id,
+    ]);
+  }
+
+  /** Tarjetas activas del restaurante para admin y empleados (las cerradas se borran). */
   async listRestaurantCards(
     userId: string,
     restaurantId: string,
@@ -1202,8 +1344,7 @@ export class PgNextRepository {
         filter.phone === undefined
           ? null
           : normalizePhone(filter.phone, filter.country);
-      if (phone) await this.transferAgent(client, userId, restaurantId);
-      else await this.owner(client, userId, restaurantId);
+      await this.restaurantStaff(client, userId, restaurantId);
       const rows = (
         await client.query<{
           card_id: string;
@@ -1227,7 +1368,7 @@ export class PgNextRepository {
            JOIN memberships m ON m.id=c.membership_id
            JOIN loyalty_programs p ON p.id=m.program_id
            JOIN users u ON u.id=m.user_id
-           WHERE p.restaurant_id=$1 AND ($2::text IS NULL OR u.phone=$2)
+           WHERE p.restaurant_id=$1 AND m.status<>'closed' AND ($2::text IS NULL OR u.phone=$2)
            ORDER BY m.joined_at DESC,c.id LIMIT 500`,
           [restaurantId, phone],
         )
@@ -1242,14 +1383,18 @@ export class PgNextRepository {
     });
   }
 
-  /** Detalle para el admin: teléfono completo, historial y tarjetas anteriores. */
+  /** Detalle para admin y empleados: historial y tarjetas anteriores. */
   async getRestaurantCard(
     userId: string,
     restaurantId: string,
     cardId: string,
   ) {
     return withTransaction(this.pool, async (client) => {
-      await this.owner(client, userId, restaurantId);
+      const { isManager } = await this.restaurantStaff(
+        client,
+        userId,
+        restaurantId,
+      );
       const card = await this.card(client, cardId, restaurantId);
       const membership = (
         await client.query<{
@@ -1315,7 +1460,11 @@ export class PgNextRepository {
         card_id: card.id,
         program_name: card.program_name,
         status: card.membership_status === 'closed' ? 'closed' : 'active',
-        phone: card.customer_phone,
+        phone: isManager
+          ? card.customer_phone
+          : card.customer_phone
+            ? maskPhoneGrouped(card.customer_phone)
+            : null,
         phone_masked: card.customer_phone
           ? maskPhoneGrouped(card.customer_phone)
           : null,

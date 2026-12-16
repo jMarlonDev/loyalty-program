@@ -161,7 +161,7 @@ describe('NEXT alta por teléfono sin cuenta', () => {
     ).toBeVisible();
   });
 
-  it('409 explica que ya hay tarjeta activa y cómo transferirla', async () => {
+  it('409 explica que ya hay tarjeta activa y cómo renovarla', async () => {
     state.customer.mockRejectedValue(
       new ApiError(409, 'CARD_ALREADY_ACTIVE', 'x'),
     );
@@ -170,7 +170,7 @@ describe('NEXT alta por teléfono sin cuenta', () => {
     expect(
       await screen.findByText('Este número ya tiene una tarjeta activa.'),
     ).toBeVisible();
-    expect(screen.getByText(/transfieran tu tarjeta/)).toBeVisible();
+    expect(screen.getByText(/renueven tu/)).toBeVisible();
   });
 
   it('429 avisa de demasiados intentos', async () => {

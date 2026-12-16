@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   claim: vi.fn(),
   transfer: vi.fn(),
   rewards: [] as Array<Record<string, unknown>>,
+  status: 'active' as 'active' | 'closed',
 }));
 function setDesktop(matches: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -22,6 +23,9 @@ vi.mock('qrcode.react', () => ({
     <span data-testid="qr-value">{value}</span>
   ),
 }));
+vi.mock('../../src/lib/auth', () => ({
+  useAuth: () => ({ user: null, loading: false, error: null }),
+}));
 vi.mock('../../src/lib/api', () => ({
   ApiError: class extends Error {
     constructor(
@@ -33,6 +37,12 @@ vi.mock('../../src/lib/api', () => ({
     }
   },
   useCustomerAction: () => ({ mutateAsync: state.claim }),
+  useCustomerSession: () => ({
+    data: null,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
   useAction: () => ({
     mutateAsync: state.transfer,
     isPending: false,
@@ -41,36 +51,48 @@ vi.mock('../../src/lib/api', () => ({
   useResource: (path: string | null) => ({
     data: !path
       ? undefined
-      : path.endsWith('/cards')
-        ? [
-            {
+      : path.startsWith('/public/programs/')
+        ? {
+            id: 'p1',
+            restaurant_id: 'r1',
+            name: 'Club',
+            public_code: 'pub-1',
+            stamps_required: 5,
+            reward_description: 'Premio',
+            status: 'active',
+            background_color: '#22346B',
+            text_color: '#FFFFFF',
+          }
+        : path.endsWith('/cards')
+          ? [
+              {
+                card_id: 'c1',
+                program_name: 'Club',
+                status: state.status,
+                joined_at: '2026-01-01T00:00:00Z',
+                closed_at: null,
+                is_reenrollment: true,
+                previous_cards_count: 2,
+                phone_masked: '••• 45 67',
+                stamps: 3,
+                pending_rewards: 0,
+              },
+            ]
+          : {
               card_id: 'c1',
               program_name: 'Club',
-              status: 'active',
+              status: state.status,
+              phone: '+573001234567',
+              phone_masked: '••• 45 67',
               joined_at: '2026-01-01T00:00:00Z',
               closed_at: null,
+              close_reason: null,
               is_reenrollment: true,
               previous_cards_count: 2,
-              phone_masked: '••• 45 67',
-              stamps: 3,
-              pending_rewards: 0,
+              purchases: [],
+              rewards: state.rewards,
+              previous_cards: [],
             },
-          ]
-        : {
-            card_id: 'c1',
-            program_name: 'Club',
-            status: 'active',
-            phone: '+573001234567',
-            phone_masked: '••• 45 67',
-            joined_at: '2026-01-01T00:00:00Z',
-            closed_at: null,
-            close_reason: null,
-            is_reenrollment: true,
-            previous_cards_count: 2,
-            purchases: [],
-            rewards: state.rewards,
-            previous_cards: [],
-          },
     isLoading: false,
     error: null,
     refetch: vi.fn(),
@@ -79,10 +101,11 @@ vi.mock('../../src/lib/api', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   state.rewards = [];
+  state.status = 'active';
   // @ts-expect-error jsdom no trae matchMedia: sin él el diseño es móvil
   delete window.matchMedia;
 });
-describe('transferencia de tarjeta', () => {
+describe('renovación de dispositivo', () => {
   it('lee el token del fragmento, lo borra de la URL y reclama', async () => {
     window.history.replaceState({}, '', '/transfer#token=abc');
     state.claim.mockResolvedValue({
@@ -111,14 +134,27 @@ describe('transferencia de tarjeta', () => {
     state.claim.mockRejectedValue(new ApiError(409, 'TRANSFER_INVALID', 'x'));
     render(<TransferPage />);
     expect(
-      await screen.findByText(
-        'El código de transferencia no es válido o venció.',
-      ),
+      await screen.findByText('El código de renovación no es válido o venció.'),
     ).toBeVisible();
+  });
+  it('avisa cuando la tarjeta quedó con el número nuevo', async () => {
+    window.history.replaceState({}, '', '/transfer#token=phone-tok');
+    state.claim.mockResolvedValue({
+      phone_changed: true,
+      card: {
+        id: 'c9',
+        program_name: 'Club',
+        balance: 2,
+        target: 5,
+        cycle: { stamps: 2, target: 5 },
+      },
+    });
+    render(<TransferPage />);
+    expect(await screen.findByText(/quedó con tu número nuevo/)).toBeVisible();
   });
 });
 describe('administración de tarjetas', () => {
-  it('lista con badge de reinscripción y exige verificar a la persona', async () => {
+  it('lista con badge de reinscripción y genera el QR en Renovar tarjeta', async () => {
     state.transfer.mockResolvedValue({
       token: 't',
       url: 'https://x.test/transfer#token=t',
@@ -128,17 +164,51 @@ describe('administración de tarjetas', () => {
     expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
     expect(await screen.findByText('+573001234567')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Renovar tarjeta' }),
+    ).toBeVisible();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Transferir a nuevo dispositivo' }),
+      screen.getByRole('button', { name: 'Generar QR de renovación' }),
     );
-    const generate = screen.getByRole('button', { name: 'Generar QR' });
-    expect(generate).toBeDisabled();
-    fireEvent.click(screen.getByLabelText(/Verifiqué a la persona/));
-    fireEvent.click(generate);
     expect(await screen.findByTestId('qr-value')).toHaveTextContent(
       'https://x.test/transfer#token=t',
     );
+    expect(state.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({ body: {} }),
+    );
     expect(screen.getByText(/Vence en/)).toBeVisible();
+  });
+  it('con número nuevo lo envía y avisa que la tarjeta pasará a ese número', async () => {
+    state.transfer.mockResolvedValue({
+      token: 't2',
+      url: 'https://x.test/transfer#token=t2',
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+      phone_changed: true,
+    });
+    render(<CardsPanel restaurantId="r1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    fireEvent.click(await screen.findByLabelText(/cambió de número/));
+    fireEvent.change(screen.getByLabelText('Número nuevo'), {
+      target: { value: '311 222 3344' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Generar QR de renovación' }),
+    );
+    expect(await screen.findByText(/pasa al número nuevo/)).toBeVisible();
+    expect(state.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { phone: '311 222 3344', country: 'CO' },
+      }),
+    );
+  });
+  it('una tarjeta cerrada (antigua) no ofrece renovar', async () => {
+    state.status = 'closed';
+    render(<CardsPanel restaurantId="r1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    await screen.findByText(/Cerrada/);
+    expect(
+      screen.queryByRole('heading', { name: 'Renovar tarjeta' }),
+    ).toBeNull();
   });
   it('en móvil muestra la lista y no la tabla', () => {
     render(<CardsPanel restaurantId="r1" />);

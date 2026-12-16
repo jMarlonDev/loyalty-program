@@ -29,7 +29,7 @@ import { useAuth } from '../lib/auth';
 import { saveCardCache } from '../lib/card-cache';
 import type { EnrollmentResult, Program } from '../lib/types';
 
-const countries = [
+export const countries = [
   ['CO', 'Colombia (+57)'],
   ['MX', 'México (+52)'],
   ['AR', 'Argentina (+54)'],
@@ -49,8 +49,7 @@ function enrollmentError(error: unknown) {
         <div>
           <p>Este número ya tiene una tarjeta activa.</p>
           <p className="field-hint">
-            Si cambiaste de celular, pide en el local que transfieran tu
-            tarjeta.
+            Si cambiaste de celular, pide en el local que renueven tu tarjeta.
           </p>
         </div>
       </div>

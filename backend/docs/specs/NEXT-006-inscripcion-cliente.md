@@ -21,6 +21,18 @@
 | R-12 | Transferencia: el dueño, o un empleado con `can_transfer_cards`, verifica a la persona en el local y genera un QR de un solo uso válido 10 minutos (`/transfer#token=<token>`). Al consumirlo se revocan todas las sesiones de esa tarjeta (y las heredadas del cliente) y se abre sesión en el dispositivo nuevo. Un token consumido o vencido devuelve `409 TRANSFER_INVALID`. Audit `CARD_TRANSFER_ISSUED` y `CARD_TRANSFERRED`. |
 | R-13 | La verificación por SMS/WhatsApp queda preparada y desactivada (`backend/src/application/phone-verification.ts`, `PHONE_VERIFICATION=disabled`). |
 
+### RENEW-001 (2026-12-16): renovar tarjeta y borrado al salir
+
+Sustituye R-07, R-10 (filas conservadas), R-11 (tarjetas cerradas) y R-12 (permiso de transferencia):
+
+| ID | Regla |
+| --- | --- |
+| RN-01 | «Salir del programa» **borra** la tarjeta, su membresía, ciclos, compras, premios, comprobantes, sesiones y QR de renovación. Solo quedan `audit_events` (`CARD_CLOSED` con `deleted:true` y teléfono enmascarado) y la fila del cliente (teléfono), porque la auditoría apunta a ella. Decisión del producto: minimización de datos (Ley 1581) y simplicidad; se acepta perder el historial de compras de quien sale. |
+| RN-02 | Si el mismo número vuelve, se le crea una tarjeta nueva desde cero, como a un cliente nuevo. Las tarjetas cerradas antes de RENEW-001 siguen en la base y cuentan para `previous_cards_count`, pero ya no se listan. |
+| RN-03 | «Renovar tarjeta» (antes «Transferir»): el dueño o **cualquier empleado activo** genera un QR de un solo uso (10 min) desde el detalle de una tarjeta **activa**. Conserva sellos y premios y revoca los dispositivos anteriores. Ya no se usa `can_transfer_cards` ni la casilla «Verifiqué a la persona». |
+| RN-04 | Número nuevo opcional (`{phone, country}` al emitir, guardado en `card_transfers.new_phone/new_country`, migración `0011`). Al consumir el QR, la membresía pasa al cliente del número nuevo (se crea si no existe) y el anterior queda libre. Si el número nuevo ya tiene una tarjeta abierta en el programa → `409 CARD_ALREADY_ACTIVE`, al emitir y al consumir. El cliente es global (teléfono único), por eso se mueve la membresía y no se cambia el teléfono del cliente. |
+| RN-05 | Empleados: ven la pestaña «Tarjetas» (solo activas) con el teléfono enmascarado también en el detalle; el dueño ve el teléfono completo. |
+
 Riesgo residual aceptado: quien llegue primero con un número que no tiene tarjeta activa puede inscribirlo. No obtiene acceso a tarjetas ajenas ya activas.
 
 ## Contrato (`/api/v1`)

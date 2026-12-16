@@ -110,8 +110,17 @@ const schemas: Record<string, Schema> = {
   CardCloseInput: object({ confirm: { type: 'boolean', const: true } }),
   CardCloseResult: object({ stamps_lost: integer(), rewards_lost: integer() }),
   TransferClaimInput: object({ token }),
-  TransferClaimResult: object({ card: ref('CustomerCard') }),
-  CardTransfer: object({ token, url: string(2048), expires_at: date }),
+  TransferClaimResult: object({
+    phone_changed: { type: 'boolean' },
+    card: ref('CustomerCard'),
+  }),
+  CardRenewalInput: object({ phone, country }, []),
+  CardTransfer: object({
+    token,
+    url: string(2048),
+    expires_at: date,
+    phone_changed: { type: 'boolean' },
+  }),
   RestaurantCardSummary: object({
     card_id: uuid,
     membership_id: uuid,
@@ -635,7 +644,7 @@ operation({
   path: '/api/v1/customer/transfers/claim',
   id: 'claimCardTransfer',
   summary:
-    'Consumir el QR de transferencia (un uso, 10 min): revoca los dispositivos anteriores',
+    'Consumir el QR de renovación (un uso, 10 min): pasa la tarjeta a este celular y, si se pidió, al número nuevo; revoca los dispositivos anteriores',
   auth: 'device',
   input: 'TransferClaimInput',
   output: 'TransferClaimResult',
@@ -648,7 +657,7 @@ operation({
   path: '/api/v1/restaurants/{restaurantId}/cards',
   id: 'restaurantCards',
   summary:
-    'Tarjetas del restaurante con estado y reinscripción; teléfono enmascarado. Con ?phone también para empleados con permiso de transferencia',
+    'Tarjetas activas del restaurante (las cerradas se borran) para dueño y empleados; teléfono enmascarado',
   auth: 'owner',
   output: 'RestaurantCardSummary',
   list: true,
@@ -668,8 +677,9 @@ operation({
   path: '/api/v1/restaurants/{restaurantId}/cards/{cardId}/transfers',
   id: 'createCardTransfer',
   summary:
-    'Generar QR de transferencia a un nuevo dispositivo tras verificar a la persona en el local',
+    'Renovar tarjeta: QR de un solo uso (10 min) para pasar la tarjeta activa a otro celular y, opcionalmente, a un número nuevo. Dueño o empleado activo',
   auth: 'owner',
+  input: 'CardRenewalInput',
   output: 'CardTransfer',
   status: 201,
   decisions: ['D-01'],

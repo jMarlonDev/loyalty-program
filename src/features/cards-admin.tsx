@@ -1,12 +1,20 @@
 import { ArrowLeft, CreditCard } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Empty, ErrorNotice, Loading, PageTitle } from '../components/common';
+import { type FormEvent, useEffect, useState } from 'react';
+import {
+  Empty,
+  ErrorNotice,
+  Field,
+  Loading,
+  PageTitle,
+} from '../components/common';
 import { ShareQr } from '../components/loyalty-card';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { useAction, useResource } from '../lib/api';
 import type { AdminCardDetail, AdminCardRow } from '../lib/types';
 import { useDesktop } from '../lib/use-desktop';
 import { formatDate, statusLabel } from '../lib/utils';
+import { countries } from './enrollment';
 
 export function CardsPanel({ restaurantId }: { restaurantId: string }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -28,7 +36,7 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
     <>
       <PageTitle
         title="Tarjetas"
-        description="Clientes inscritos en este restaurante."
+        description="Tarjetas activas de tus clientes. Si un cliente cambia de celular o de número, ábrela y usa «Renovar tarjeta»."
       />
       <ErrorNotice error={list.error} retry={() => void list.refetch()} />
       {list.isLoading && <Loading />}
@@ -153,13 +161,16 @@ function CardDetail({
     token: string;
     url: string;
     expires_at: string;
+    phone_changed: boolean;
   }>();
-  const [confirming, setConfirming] = useState(false);
-  const [verified, setVerified] = useState(false);
   const [issued, setIssued] = useState<{
     url: string;
     expires_at: string;
+    phone_changed: boolean;
   } | null>(null);
+  const [changePhone, setChangePhone] = useState(false);
+  const [country, setCountry] = useState('CO');
+  const [phone, setPhone] = useState('');
   const [left, setLeft] = useState(0);
   useEffect(() => {
     if (!issued) return;
@@ -174,14 +185,15 @@ function CardDetail({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [issued]);
-  async function generate() {
+  async function generate(event: FormEvent) {
+    event.preventDefault();
     try {
       setIssued(
         await transfer.mutateAsync({
           path: `/restaurants/${restaurantId}/cards/${cardId}/transfers`,
+          body: changePhone && phone.trim() ? { phone, country } : {},
         }),
       );
-      setConfirming(false);
     } catch {}
   }
   const data = detail.data;
@@ -264,18 +276,26 @@ function CardDetail({
     </section>
   );
   const transferPanel = data && data.status === 'active' && (
-    <section className="panel stack">
-      <h2>Transferir a nuevo dispositivo</h2>
+    <section className="panel stack" aria-label="Renovar tarjeta">
+      <h2>Renovar tarjeta</h2>
+      <p className="muted">
+        Para un cliente que cambió de celular o de número. Conserva sus sellos y
+        premios; el celular anterior deja de ver la tarjeta. El QR es de un solo
+        uso y vence en 10 minutos.
+      </p>
       {issued ? (
         left > 0 ? (
           <>
             <p role="status">
-              Pide al cliente que escanee este QR con su nuevo celular. Vence en{' '}
+              {issued.phone_changed
+                ? 'Al escanearlo, la tarjeta pasa al número nuevo. '
+                : ''}
+              Pide al cliente que escanee este QR con su celular. Vence en{' '}
               {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}.
             </p>
             <ShareQr
               value={issued.url}
-              title="QR de transferencia"
+              title="QR de renovación"
               description="Un solo uso."
             />
           </>
@@ -285,34 +305,57 @@ function CardDetail({
           </p>
         )
       ) : null}
-      {!confirming ? (
-        <Button variant="secondary" onClick={() => setConfirming(true)}>
-          Transferir a nuevo dispositivo
-        </Button>
-      ) : (
-        <>
-          <label className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={verified}
-              onChange={(event) => setVerified(event.target.checked)}
-            />{' '}
-            Verifiqué a la persona en el local
-          </label>
-          <ErrorNotice error={transfer.error} />
-          <div className="button-row">
-            <Button
-              disabled={!verified || transfer.isPending}
-              onClick={() => void generate()}
-            >
-              {transfer.isPending ? 'Generando…' : 'Generar QR'}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
-              Cancelar
-            </Button>
+      <form className="stack" onSubmit={(event) => void generate(event)}>
+        <label className="checkbox-field">
+          <input
+            type="checkbox"
+            checked={changePhone}
+            onChange={(event) => setChangePhone(event.target.checked)}
+          />{' '}
+          El cliente cambió de número
+        </label>
+        {changePhone && (
+          <div className="form-grid">
+            <Field label="País">
+              {(id) => (
+                <select
+                  id={id}
+                  className="input"
+                  value={country}
+                  onChange={(event) => setCountry(event.target.value)}
+                >
+                  {countries.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Número nuevo">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="300 123 4567"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  required
+                />
+              )}
+            </Field>
           </div>
-        </>
-      )}
+        )}
+        <ErrorNotice error={transfer.error} />
+        <Button disabled={transfer.isPending} type="submit">
+          {transfer.isPending
+            ? 'Generando…'
+            : issued
+              ? 'Generar otro QR'
+              : 'Generar QR de renovación'}
+        </Button>
+      </form>
     </section>
   );
   return (
@@ -326,7 +369,7 @@ function CardDetail({
       {data && (
         <div className={desktop ? 'card-detail' : 'stack'}>
           <PageTitle
-            title={data.phone}
+            title={data.phone ?? data.phone_masked ?? ''}
             description={`${data.program_name} · ${data.status === 'active' ? 'Activa' : 'Cerrada'}`}
           />
           {desktop ? (

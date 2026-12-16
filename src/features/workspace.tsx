@@ -54,15 +54,16 @@ export function WorkspacePage() {
       ? [{ id: 'programs', label: 'Mi programa', icon: CreditCard }]
       : []),
     { id: 'operations', label: 'Escáner', icon: ScanLine },
+    { id: 'cards', label: 'Tarjetas', icon: CreditCard },
     ...(canManage
       ? [
-          { id: 'cards', label: 'Tarjetas', icon: CreditCard },
           { id: 'branches', label: 'Sucursales', icon: Store },
           { id: 'staff', label: 'Empleados', icon: Users },
         ]
       : []),
   ];
-  const activeTab = canManage ? tab : 'operations';
+  const activeTab =
+    canManage || tab === 'operations' || tab === 'cards' ? tab : 'operations';
   const showCreation = canManage && creating;
 
   async function logout() {
@@ -237,7 +238,7 @@ export function WorkspacePage() {
                 {activeTab === 'operations' && (
                   <OperationsPanel restaurantId={restaurant.id} />
                 )}
-                {activeTab === 'cards' && canManage && (
+                {activeTab === 'cards' && (
                   <CardsPanel restaurantId={restaurant.id} />
                 )}
                 {activeTab === 'branches' && canManage && (

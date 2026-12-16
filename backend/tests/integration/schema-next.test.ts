@@ -124,7 +124,7 @@ describe('NEXT-005 / DB-006: upgrade técnico desde 0004', () => {
             'SELECT * FROM drizzle.__drizzle_migrations',
           )
         ).rowCount,
-      ).toBe(11);
+      ).toBe(12);
     } finally {
       await database.cleanup();
     }
@@ -265,7 +265,7 @@ describe('NEXT-005 / DB-006: upgrade técnico desde 0004', () => {
             'SELECT * FROM drizzle.__drizzle_migrations',
           )
         ).rowCount,
-      ).toBe(11);
+      ).toBe(12);
       expect(
         (
           await restored.pool.query(

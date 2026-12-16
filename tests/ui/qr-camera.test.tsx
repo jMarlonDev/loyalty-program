@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QrCamera } from '../../src/components/qr-camera';
 
@@ -7,9 +13,13 @@ const camera = vi.hoisted(() => ({
   stop: vi.fn(),
   trackStop: vi.fn(),
   get: vi.fn(),
+  options: undefined as unknown,
 }));
 vi.mock('@zxing/browser', () => ({
   BrowserQRCodeReader: class {
+    constructor(_hints?: unknown, options?: unknown) {
+      camera.options = options;
+    }
     decodeFromStream = camera.decode;
   },
 }));
@@ -31,8 +41,14 @@ describe('cámara QR móvil', () => {
     expect(screen.getByText('Escanea el QR del cliente')).toBeVisible();
     expect(camera.get).toHaveBeenCalledWith({
       audio: false,
-      video: { facingMode: { ideal: 'environment' } },
+      video: expect.objectContaining({
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      }),
     });
+    // Safari usa zxing: intenta cada 100 ms y no cada 500 ms.
+    expect(camera.options).toEqual({ delayBetweenScanAttempts: 100 });
     view.unmount();
     expect(camera.stop).toHaveBeenCalled();
     expect(camera.trackStop).toHaveBeenCalled();
@@ -74,5 +90,32 @@ describe('cámara QR móvil', () => {
     );
     expect(camera.trackStop).toHaveBeenCalled();
     expect(camera.decode).not.toHaveBeenCalled();
+  });
+  it('ofrece la linterna si la cámara la permite y pide enfoque continuo', async () => {
+    const apply = vi.fn().mockResolvedValue(undefined);
+    const track = {
+      stop: camera.trackStop,
+      getCapabilities: () => ({ torch: true, focusMode: ['continuous'] }),
+      applyConstraints: apply,
+    };
+    camera.get.mockResolvedValue({
+      getTracks: () => [track],
+      getVideoTracks: () => [track],
+    });
+    render(<QrCamera onRead={vi.fn()} onClose={vi.fn()} />);
+    const torch = await screen.findByRole('button', { name: 'Linterna' });
+    expect(apply).toHaveBeenCalledWith({
+      advanced: [{ focusMode: 'continuous' }],
+    });
+    fireEvent.click(torch);
+    expect(
+      await screen.findByRole('button', { name: 'Apagar luz' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(apply).toHaveBeenCalledWith({ advanced: [{ torch: true }] });
+  });
+  it('sin linterna no muestra el botón', async () => {
+    render(<QrCamera onRead={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByText('Buscando un código QR…');
+    expect(screen.queryByRole('button', { name: 'Linterna' })).toBeNull();
   });
 });

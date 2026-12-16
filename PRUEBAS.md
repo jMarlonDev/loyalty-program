@@ -52,24 +52,25 @@ Para simular «otro dispositivo» puedes usar otro navegador o una ventana priva
 | 7 | Navegador B | Escribir `300 123 4567` | ❌ El mismo rechazo: los dos formatos son el mismo número. |
 | 8 | Navegador C | Intentar el alta 6 veces en menos de una hora con números al azar | Del intento 6 en adelante: ❌ «Demasiados intentos. Intenta más tarde.» |
 | 9 | PC (empleado) | Sumar 2 sellos a Ana | El celular A muestra 2 sellos. |
-| 10 | Celular A | Perfil → «Salir del programa» | Primera confirmación con los sellos actuales y, si tiene premios, el aviso «Tienes N premio(s) sin reclamar y lo vas a perder». |
+| 10 | Celular A | Perfil → «Salir del programa» | Primera confirmación «Tu tarjeta se borrará con sus N sellos» y, si tiene premios, el aviso «Tienes N premio(s) sin reclamar y lo vas a perder». |
 | 11 | Celular A | Segunda confirmación | «Saliste del programa». Al recargar ya no se ve la tarjeta y al escanear el QR aparece de nuevo el formulario. |
-| 12 | PC (admin) | «Tarjetas» | La tarjeta de Ana aparece **Cerrada**, con fecha de inicio y de cierre y el teléfono `+57 300 *** 4567`. |
-| 13 | Celular A | Escribir `300 123 4567` | Aviso «Este número ya participó en el programa. Se creó una tarjeta nueva sin sellos.» La tarjeta empieza en 0. |
-| 14 | PC (admin) | «Tarjetas» | La nueva tarjeta de Ana está **Activa** con la marca «Reinscrito (1)». En el detalle se ven el teléfono completo, el historial y el enlace a la tarjeta anterior. |
+| 12 | PC (admin) | «Tarjetas» | La tarjeta de Ana **ya no aparece**: al salir se borra con sus sellos, premios y compras (solo queda la auditoría). |
+| 13 | Celular A | Escribir `300 123 4567` | Se crea una tarjeta nueva desde cero (0 sellos), sin aviso de reinscripción. |
+| 14 | PC (admin) | «Tarjetas» | La nueva tarjeta de Ana está **Activa**, sin historial anterior. |
 | 15 | Dos navegadores a la vez | Alta simultánea con `310 555 0001` (Beto) | Uno recibe la tarjeta y el otro ❌ «Este número ya tiene una tarjeta activa». En el admin hay una sola tarjeta activa de Beto. |
 
-### Transferencia a un celular nuevo
+### Renovar tarjeta (celular nuevo o número nuevo)
 
 | # | Dispositivo | Acción / dato | Resultado esperado |
 | --- | --- | --- | --- |
 | 16 | Celular A | Darle sellos a Beto (o usar Ana) y anotar el saldo | — |
-| 17 | Celular B (nuevo) | Escribir el mismo número | ❌ «Este número ya tiene una tarjeta activa» y una ayuda para pedir la transferencia en el local. |
-| 18 | PC (admin) | «Tarjetas» → detalle → «Transferir a nuevo dispositivo» → confirmar «Verifiqué a la persona en el local» | Aparece un QR con una cuenta atrás de 10 min. |
-| 19 | Celular B | Escanear ese QR | Se abre la tarjeta con **los mismos sellos**. |
+| 17 | Celular B (nuevo) | Escribir el mismo número | ❌ «Este número ya tiene una tarjeta activa» y una ayuda para pedir en el local que renueven su tarjeta. |
+| 18 | PC (admin o empleado) | «Tarjetas» → detalle → «Renovar tarjeta» → «Generar QR de renovación» | Aparece un QR con una cuenta atrás de 10 min. |
+| 19 | Celular B | Escanear ese QR | «Tu tarjeta está renovada» con **los mismos sellos**. |
 | 20 | Celular A (viejo) | Recargar | ❌ Ya no tiene acceso: pide unirse de nuevo y no muestra la tarjeta. |
-| 21 | Otro dispositivo | Escanear el mismo QR otra vez | ❌ «El código de transferencia no es válido o venció.» |
+| 21 | Otro dispositivo | Escanear el mismo QR otra vez | ❌ «El código de renovación no es válido o venció.» |
 | 22 | PC (admin) | Generar un QR y esperar más de 10 min antes de escanearlo | ❌ El mismo mensaje de vencido. |
-| 23 | PC (empleado sin permiso) | Intentar transferir | ❌ Sin permiso (403). El admin activa «Puede transferir tarjetas» en Empleados y después el empleado sí puede hacerlo. |
+| 23 | PC (empleado) | «Renovar tarjeta» → marcar «El cliente cambió de número» → escribir un número que ya tiene tarjeta activa | ❌ «Ese número ya tiene una tarjeta activa en el programa.» |
+| 24 | PC (empleado) | Lo mismo con un número libre (`311 222 3344`) y escanear el QR con el celular del cliente | «…y quedó con tu número nuevo». En «Tarjetas» la tarjeta aparece con el número nuevo y los mismos sellos; el número anterior queda libre para inscribirse desde cero. |
 
-Todos los pasos dejan rastro en la auditoría: `CARD_CREATED`, `CARD_REENROLLED`, `ENROLL_REJECTED_ACTIVE`, `CARD_CLOSED`, `CARD_TRANSFER_ISSUED` y `CARD_TRANSFERRED`.
+Todos los pasos dejan rastro en la auditoría: `CARD_CREATED`, `ENROLL_REJECTED_ACTIVE`, `CARD_CLOSED` (con `deleted: true`), `CARD_TRANSFER_ISSUED` y `CARD_TRANSFERRED` (con `phone_changed`).

@@ -1,4 +1,10 @@
-import { Keyboard, RotateCcw, X } from 'lucide-react';
+import {
+  Flashlight,
+  FlashlightOff,
+  Keyboard,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorNotice } from './common';
 import { Button } from './ui/button';
@@ -25,6 +31,59 @@ async function nativeDetector(): Promise<NativeDetector | null> {
   }
 }
 
+/**
+ * Resolución alta y enfoque continuo: con 640×480 (lo que da el navegador por
+ * defecto) un QR pequeño o en una pantalla con brillo bajo cuesta leerlo.
+ */
+const cameraConstraints: MediaTrackConstraints = {
+  facingMode: { ideal: 'environment' },
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+  frameRate: { ideal: 30 },
+};
+
+type TrackCapabilities = MediaTrackCapabilities & {
+  torch?: boolean;
+  focusMode?: string[];
+};
+
+/** Pide enfoque continuo si la cámara lo permite (Chrome en Android). */
+async function continuousFocus(track: MediaStreamTrack | undefined) {
+  const capabilities = track?.getCapabilities?.() as
+    | TrackCapabilities
+    | undefined;
+  if (!capabilities?.focusMode?.includes('continuous')) return;
+  await track
+    ?.applyConstraints({
+      advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+    })
+    .catch(() => undefined);
+}
+
+/** Vibración y un pitido corto: confirma la lectura sin mirar la pantalla. */
+function readFeedback() {
+  try {
+    navigator.vibrate?.(60);
+  } catch {}
+  try {
+    const Context =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Context) return;
+    const audio = new Context();
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.frequency.value = 1320;
+    gain.gain.setValueAtTime(0.08, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.12);
+    tone.connect(gain).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.12);
+    tone.onended = () => void audio.close().catch(() => undefined);
+  } catch {}
+}
+
 export function QrCamera({
   onRead,
   onClose,
@@ -39,6 +98,22 @@ export function QrCamera({
   const [error, setError] = useState<Error | null>(null);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const track = useRef<MediaStreamTrack | null>(null);
+  const [torchAvailable, setTorchAvailable] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const toggleTorch = useCallback(async () => {
+    const current = track.current;
+    if (!current) return;
+    const next = !torchOn;
+    try {
+      await current.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      setTorchAvailable(false);
+    }
+  }, [torchOn]);
   const retry = useCallback(() => {
     setError(null);
     setReady(false);
@@ -57,6 +132,7 @@ export function QrCamera({
     let stream: MediaStream | undefined;
     const stop = () => {
       disposed = true;
+      track.current = null;
       controls?.stop();
       stream?.getTracks().forEach((track) => {
         track.stop();
@@ -86,7 +162,7 @@ export function QrCamera({
         reader.catch(() => undefined);
         try {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
+            video: cameraConstraints,
             audio: false,
           });
         } catch (cause) {
@@ -103,6 +179,14 @@ export function QrCamera({
           stop();
           return;
         }
+        const [videoTrack] = stream.getVideoTracks?.() ?? [];
+        track.current = videoTrack ?? null;
+        setTorchOn(false);
+        setTorchAvailable(
+          (videoTrack?.getCapabilities?.() as TrackCapabilities | undefined)
+            ?.torch === true,
+        );
+        void continuousFocus(videoTrack);
         const { native, zxing } = await reader;
         if (disposed || !video.current) {
           stop();
@@ -121,21 +205,27 @@ export function QrCamera({
             if (disposed) return;
             if (code?.rawValue) {
               stop();
+              readFeedback();
               read.current(code.rawValue);
               return;
             }
-            setTimeout(() => void scan(), 120);
+            setTimeout(() => void scan(), 80);
           };
           void scan();
           return;
         }
-        controls = await new zxing.BrowserQRCodeReader().decodeFromStream(
+        // Safari (iPhone) no trae BarcodeDetector: zxing intenta cada 500 ms por
+        // defecto, lo que se siente lento. Cada 100 ms lee casi al instante.
+        controls = await new zxing.BrowserQRCodeReader(undefined, {
+          delayBetweenScanAttempts: 100,
+        }).decodeFromStream(
           stream,
           video.current,
           (result, _error, currentControls) => {
             if (disposed || !result) return;
             currentControls.stop();
             stop();
+            readFeedback();
             read.current(result.getText());
           },
         );
@@ -224,6 +314,20 @@ export function QrCamera({
         </div>
       )}
       <div className="qr-controls">
+        {torchAvailable && !error && (
+          <Button
+            variant="secondary"
+            aria-pressed={torchOn}
+            onClick={() => void toggleTorch()}
+          >
+            {torchOn ? (
+              <FlashlightOff size={17} strokeWidth={1.75} />
+            ) : (
+              <Flashlight size={17} strokeWidth={1.75} />
+            )}
+            {torchOn ? 'Apagar luz' : 'Linterna'}
+          </Button>
+        )}
         {manual && !error && (
           <Button variant="secondary" onClick={manual}>
             <Keyboard size={17} strokeWidth={1.75} />

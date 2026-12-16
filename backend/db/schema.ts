@@ -915,7 +915,7 @@ export const customer_event_leases = pgTable(
   ],
 ).enableRLS();
 
-// NEXT-006: transferencia de tarjeta a un dispositivo nuevo, de un solo uso.
+// NEXT-006 / RENEW-001: renovación de tarjeta (dispositivo y, opcionalmente, número), de un solo uso.
 export const card_transfers = pgTable(
   'card_transfers',
   {
@@ -926,6 +926,9 @@ export const card_transfers = pgTable(
     expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumed_at: timestamp('consumed_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+    // RENEW-001: número nuevo (E.164) al que pasa la tarjeta al consumir el QR.
+    new_phone: varchar('new_phone', { length: 32 }),
+    new_country: varchar('new_country', { length: 2 }),
   },
   (table) => [
     unique('card_transfers_token_hash_unique').on(table.token_hash),

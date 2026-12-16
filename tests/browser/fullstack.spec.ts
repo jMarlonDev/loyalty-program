@@ -184,7 +184,7 @@ test('dueño, empleado y cliente: alta, sello, premio y canje en vivo', async ({
     .getByRole('button', { name: 'Crear restaurante', exact: true })
     .click();
   await page
-    .getByRole('button', { name: 'Crear tarjeta', exact: true })
+    .getByRole('button', { name: 'Crear mi primera tarjeta', exact: true })
     .click();
   await page.getByLabel('Nombre de la tarjeta').fill(`Club ${suffix}`);
   // Un sello basta: la espera entre sellos (4 h) es la real.

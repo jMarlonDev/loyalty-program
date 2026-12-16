@@ -142,7 +142,6 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
   const [copied, setCopied] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
-  const [permissions, setPermissions] = useState<Record<string, boolean>>({});
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -351,34 +350,6 @@ export function StaffPanel({ restaurantId }: { restaurantId: string }) {
                   >
                     Editar sucursales
                   </Button>
-                )}
-                {member.status === 'active' && (
-                  <label className="checkbox-field">
-                    <input
-                      type="checkbox"
-                      checked={
-                        permissions[member.id] ?? member.can_transfer_cards
-                      }
-                      disabled={update.isPending}
-                      onChange={(event) => {
-                        const allowed = event.target.checked;
-                        void update
-                          .mutateAsync({
-                            path: `${base}/employees/${member.id}/transfer-permission`,
-                            method: 'PATCH',
-                            body: { can_transfer_cards: allowed },
-                          })
-                          .then(() =>
-                            setPermissions((current) => ({
-                              ...current,
-                              [member.id]: allowed,
-                            })),
-                          )
-                          .catch(() => {});
-                      }}
-                    />{' '}
-                    Puede transferir tarjetas
-                  </label>
                 )}
               </article>
             ))}

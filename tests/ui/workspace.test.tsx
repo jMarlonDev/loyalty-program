@@ -180,12 +180,17 @@ describe('permisos de presentación', () => {
     expect(
       screen.getByRole('heading', { name: 'Una visita, un sello' }),
     ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tarjetas' })).toBeVisible();
   });
   it('Owner dispone de programa y equipo sin catálogo de roles', () => {
     state.role = 'owner';
     render(<WorkspacePage />);
     expect(
       screen.getByRole('heading', { name: 'Tarjetas de lealtad' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Crear tarjeta' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Crear mi primera tarjeta' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Empleados' })).toBeVisible();
     expect(screen.queryByText(/Administrador|Empleado$/)).toBeNull();
