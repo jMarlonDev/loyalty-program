@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   role: 'employee',
   calls: [] as string[],
   restaurants: true,
+  programs: [] as Array<Record<string, unknown>>,
   error: null as Error | null,
 }));
 vi.mock('../../src/lib/auth', () => ({
@@ -52,8 +53,9 @@ vi.mock('../../src/lib/api', () => ({
   useCollection: (path: string) => {
     state.calls.push(path);
     return {
-      items:
-        path === '/restaurants' && state.restaurants
+      items: path.endsWith('/programs')
+        ? state.programs
+        : path === '/restaurants' && state.restaurants
           ? [
               {
                 id: 'restaurant',
@@ -76,6 +78,7 @@ beforeEach(() => {
   state.role = 'employee';
   state.calls = [];
   state.restaurants = true;
+  state.programs = [];
   state.error = null;
   window.history.replaceState({}, '', '/app');
 });
@@ -188,13 +191,22 @@ describe('permisos de presentación', () => {
     expect(
       screen.getByRole('heading', { name: 'Tarjetas de lealtad' }),
     ).toBeVisible();
-    // Crear la tarjeta es lo principal del programa: siempre en el encabezado.
-    expect(screen.getByRole('button', { name: 'Crear tarjeta' })).toBeVisible();
+    // Sin tarjetas solo está el botón del centro, no el del encabezado.
+    expect(screen.queryByRole('button', { name: 'Crear tarjeta' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Crear mi primera tarjeta' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Empleados' })).toBeVisible();
     expect(screen.queryByText(/Administrador|Empleado$/)).toBeNull();
+  });
+  it('con una tarjeta creada el encabezado permite crear más', () => {
+    state.role = 'owner';
+    state.programs = [{ ...exampleProgram, id: 'p1', status: 'active' }];
+    render(<WorkspacePage />);
+    expect(screen.getByRole('button', { name: 'Crear tarjeta' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Crear mi primera tarjeta' }),
+    ).toBeNull();
   });
   it('BR-018 bloquea condiciones inscritas y permite cambiar diseño', () => {
     render(
