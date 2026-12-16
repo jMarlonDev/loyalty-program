@@ -33,6 +33,17 @@ Sustituye R-07, R-10 (filas conservadas), R-11 (tarjetas cerradas) y R-12 (permi
 | RN-04 | Número nuevo opcional (`{phone, country}` al emitir, guardado en `card_transfers.new_phone/new_country`, migración `0011`). Al consumir el QR, la membresía pasa al cliente del número nuevo (se crea si no existe) y el anterior queda libre. Si el número nuevo ya tiene una tarjeta abierta en el programa → `409 CARD_ALREADY_ACTIVE`, al emitir y al consumir. El cliente es global (teléfono único), por eso se mueve la membresía y no se cambia el teléfono del cliente. |
 | RN-05 | Empleados: ven la pestaña «Tarjetas» (solo activas) con el teléfono enmascarado también en el detalle; el dueño ve el teléfono completo. |
 
+### GRACE-001 (2026-12-16): periodo de gracia de 10 días
+
+Sustituye RN-01 y RN-02 de RENEW-001:
+
+| ID | Regla |
+| --- | --- |
+| GR-01 | «Salir del programa» cierra la tarjeta (`status='closed'`, `closed_at`), cancela premios y comprobantes y revoca sesiones, pero **no la borra**: sigue visible para el dueño y los empleados en «Tarjetas» como «Cerrada», con `purge_at` = `closed_at` + `CLOSED_GRACE_DAYS` (10). |
+| GR-02 | Pasado el plazo, `purgeClosed` la borra con todo lo que cuelga de ella (queda la auditoría). Render gratuito no tiene tareas programadas: se purga al listar/ver tarjetas, inscribir, cerrar y renovar. |
+| GR-03 | Recuperar: desde una tarjeta cerrada (dentro del plazo), el dueño o un empleado genera el QR de un solo uso (10 min), con número nuevo opcional. Al consumirlo se crea una **tarjeta nueva desde cero** (`is_reenrollment=true`) para ese número y se abre sesión en el celular; la cerrada sigue en «Tarjetas anteriores» hasta su purga. Audit `CARD_RECOVERED`. Si el número ya tiene una tarjeta abierta → `409 CARD_ALREADY_ACTIVE`. |
+| GR-04 | Si dentro del plazo el cliente vuelve por su cuenta (QR del local + mismo número), recibe una tarjeta nueva en 0 y sus tarjetas cerradas de ese programa se borran en ese momento. |
+
 Riesgo residual aceptado: quien llegue primero con un número que no tiene tarjeta activa puede inscribirlo. No obtiene acceso a tarjetas ajenas ya activas.
 
 ## Contrato (`/api/v1`)

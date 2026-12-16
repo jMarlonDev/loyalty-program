@@ -206,6 +206,7 @@ export interface AdminCardRow {
   status: 'active' | 'closed';
   joined_at: string;
   closed_at: string | null;
+  purge_at?: string | null;
   is_reenrollment: boolean;
   previous_cards_count: number;
   phone_masked: string;
@@ -220,6 +221,7 @@ export interface AdminCardDetail {
   phone_masked: string;
   joined_at: string;
   closed_at: string | null;
+  purge_at?: string | null;
   close_reason: string | null;
   is_reenrollment: boolean;
   previous_cards_count: number;

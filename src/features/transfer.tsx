@@ -5,12 +5,17 @@ import { Button } from '../components/ui/button';
 import { ApiError, useCustomerAction } from '../lib/api';
 import type { CardView } from '../lib/types';
 
-type ClaimResult = { card: CardView; phone_changed?: boolean };
+type ClaimResult = {
+  card: CardView;
+  phone_changed?: boolean;
+  recovered?: boolean;
+};
 
 export function TransferPage() {
   const claim = useCustomerAction<ClaimResult>();
   const [card, setCard] = useState<CardView | null>(null);
   const [phoneChanged, setPhoneChanged] = useState(false);
+  const [recovered, setRecovered] = useState(false);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const started = useRef(false);
@@ -30,6 +35,7 @@ export function TransferPage() {
       .mutateAsync({ path: '/customer/transfers/claim', body: { token } })
       .then((result) => {
         setPhoneChanged(result.phone_changed === true);
+        setRecovered(result.recovered === true);
         setCard(result.card);
       })
       .catch((failure) =>
@@ -49,11 +55,15 @@ export function TransferPage() {
       <main id="main-content" className="standalone">
         {card ? (
           <div className="stack">
-            <h1>Tu tarjeta está renovada</h1>
+            <h1>
+              {recovered
+                ? 'Tu tarjeta nueva está lista'
+                : 'Tu tarjeta está renovada'}
+            </h1>
             <p className="muted">
-              Ahora vive en este celular
-              {phoneChanged ? ' y quedó con tu número nuevo' : ''}. El celular
-              anterior ya no la muestra.
+              {recovered
+                ? `Empiezas desde cero en este celular${phoneChanged ? ' con tu número nuevo' : ''}.`
+                : `Ahora vive en este celular${phoneChanged ? ' y quedó con tu número nuevo' : ''}. El celular anterior ya no la muestra.`}
             </p>
             <p className="notice notice-success" role="status">
               {card.program_name}: {card.cycle?.stamps ?? card.balance} de{' '}

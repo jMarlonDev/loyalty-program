@@ -17,6 +17,9 @@ const HOUR = 60 * 60 * 1000;
 /** NEXT-006: intentos de inscripción por IP y por dispositivo en una hora. */
 export const ENROLL_ATTEMPTS_PER_HOUR = 5;
 const TRANSFER_MINUTES = 10;
+/** GRACE-001: días que una tarjeta cerrada sigue visible y recuperable antes de borrarse. */
+export const CLOSED_GRACE_DAYS = 10;
+const GRACE_MS = CLOSED_GRACE_DAYS * 24 * 60 * 60 * 1000;
 const notFound = () => new AppError(404, 'NOT_FOUND', 'No existe el recurso.');
 const conflict = (message: string, code = 'CONFLICT') =>
   new AppError(409, code, message);
@@ -940,13 +943,13 @@ export class PgNextRepository {
         );
         customer = { id, status: 'active' };
       }
-      const previous =
-        (
-          await client.query<{ n: number }>(
-            "SELECT count(*)::int AS n FROM memberships WHERE user_id=$1 AND program_id=$2 AND status='closed'",
-            [customer.id, program.id],
-          )
-        ).rows[0]?.n ?? 0;
+      // GRACE-001: al volver por su cuenta empieza desde cero y la tarjeta
+      // cerrada (aún en su periodo de gracia) se borra en este momento.
+      await this.purgeClosed(client, {
+        customerId: customer.id,
+        programId: program.id,
+      });
+      const previous = 0;
       const created = await this.createMembership(
         client,
         customer.id,
@@ -1029,7 +1032,37 @@ export class PgNextRepository {
           [card.membership_id],
         )
       ).rows.map((row) => row.id);
-      await this.deleteMembership(client, card.membership_id, card.id);
+      const now = this.now();
+      await this.purgeClosed(client);
+      // GRACE-001: queda cerrada (sin sellos ni premios) y visible para el
+      // personal durante CLOSED_GRACE_DAYS; después purgeClosed la borra.
+      await client.query(
+        "UPDATE memberships SET status='closed',closed_at=$2,close_reason='customer_exit' WHERE id=$1",
+        [card.membership_id, now],
+      );
+      await client.query(
+        "UPDATE loyalty_cards SET status='closed' WHERE id=$1",
+        [card.id],
+      );
+      if (pending.length) {
+        await client.query(
+          "UPDATE rewards SET status='cancelled' WHERE id = ANY($1::uuid[])",
+          [pending],
+        );
+        await client.query(
+          "UPDATE reward_vouchers SET status='revoked' WHERE reward_id = ANY($1::uuid[]) AND status='active'",
+          [pending],
+        );
+      }
+      await client.query(
+        'UPDATE customer_sessions SET revoked_at=$3 WHERE (card_id=$1 OR id=$2) AND revoked_at IS NULL',
+        [card.id, principal.session_id, now],
+      );
+      await client.query(
+        'UPDATE card_transfers SET expires_at=$2 WHERE card_id=$1 AND consumed_at IS NULL AND expires_at>$2',
+        [card.id, now],
+      );
+      await this.addEvent(client, card, 'card.changed');
       await this.audit(client, {
         actor: card.customer_id,
         restaurant: card.restaurant_id,
@@ -1040,7 +1073,7 @@ export class PgNextRepository {
           stamps_lost: stampsLost,
           rewards_lost: pending.length,
           reward_ids: pending,
-          deleted: true,
+          purge_at: new Date(now.getTime() + GRACE_MS).toISOString(),
           phone: card.customer_phone ? maskPhone(card.customer_phone) : null,
         },
       });
@@ -1049,9 +1082,38 @@ export class PgNextRepository {
   }
 
   /**
-   * RENEW-001: «Salir del programa» borra la tarjeta y todo lo que cuelga de
-   * ella (ciclos, compras, premios, sesiones). Solo queda la auditoría y la
-   * fila del cliente (su teléfono), a la que apunta `audit_events.actor_id`.
+   * GRACE-001: borra las tarjetas cerradas hace más de CLOSED_GRACE_DAYS (o
+   * todas las cerradas de un cliente en un programa, si se indica). Render
+   * gratuito no tiene tareas programadas: se llama al listar, inscribir,
+   * cerrar y renovar.
+   */
+  private async purgeClosed(
+    client: PoolClient,
+    only?: { customerId: string; programId: string },
+  ) {
+    const rows = (
+      await client.query<{ membership_id: string; card_id: string }>(
+        only
+          ? `SELECT m.id AS membership_id,c.id AS card_id FROM memberships m
+             JOIN loyalty_cards c ON c.membership_id=m.id
+             WHERE m.status='closed' AND m.user_id=$1 AND m.program_id=$2`
+          : `SELECT m.id AS membership_id,c.id AS card_id FROM memberships m
+             JOIN loyalty_cards c ON c.membership_id=m.id
+             WHERE m.status='closed' AND coalesce(m.closed_at,m.joined_at) < $1`,
+        only
+          ? [only.customerId, only.programId]
+          : [new Date(this.now().getTime() - GRACE_MS)],
+      )
+    ).rows;
+    for (const row of rows)
+      await this.deleteMembership(client, row.membership_id, row.card_id);
+    return rows.length;
+  }
+
+  /**
+   * Borra la tarjeta y todo lo que cuelga de ella (ciclos, compras, premios,
+   * sesiones). Solo queda la auditoría y la fila del cliente (su teléfono), a
+   * la que apunta `audit_events.actor_id`.
    */
   private async deleteMembership(
     client: PoolClient,
@@ -1118,14 +1180,19 @@ export class PgNextRepository {
     url: string;
     expires_at: string;
     phone_changed: boolean;
+    recovery: boolean;
   }> {
     return withTransaction(this.pool, async (client) => {
       await this.restaurantStaff(client, userId, restaurantId);
+      await this.purgeClosed(client);
       const card = await this.card(client, cardId, restaurantId);
-      await this.activeCard(card);
+      const closed = this.isClosed(card);
+      if (closed) this.programOpen(card);
+      else await this.activeCard(card);
       const target = this.renewalPhone(card, renewal);
-      if (target)
-        await this.ensurePhoneFree(client, target.phone, card.program_id);
+      // GRACE-001: recuperar una cerrada crea otra tarjeta para ese número.
+      const phone = target?.phone ?? (closed ? card.customer_phone : null);
+      if (phone) await this.ensurePhoneFree(client, phone, card.program_id);
       const now = this.now();
       await client.query(
         'UPDATE card_transfers SET expires_at=$2 WHERE card_id=$1 AND consumed_at IS NULL AND expires_at>$2',
@@ -1156,6 +1223,7 @@ export class PgNextRepository {
         details: {
           card_id: card.id,
           transfer_id: id,
+          recovery: closed,
           phone_changed: target !== null,
           ...(target ? { new_phone: maskPhone(target.phone) } : {}),
         },
@@ -1165,8 +1233,26 @@ export class PgNextRepository {
         url: `${this.origin}/transfer#token=${token}`,
         expires_at: expires.toISOString(),
         phone_changed: target !== null,
+        recovery: closed,
       };
     });
+  }
+
+  /** Cuándo se borrará una tarjeta cerrada (null si está activa). */
+  private purgeAt(status: string, closedAt: Date | null) {
+    if (status !== 'closed' || !closedAt) return null;
+    return new Date(closedAt.getTime() + GRACE_MS).toISOString();
+  }
+
+  private isClosed(card: CardRow) {
+    return card.membership_status === 'closed' || card.card_status === 'closed';
+  }
+
+  private programOpen(card: CardRow) {
+    if (card.restaurant_status !== 'active')
+      throw conflict('El restaurante está suspendido.');
+    if (card.program_status !== 'active')
+      throw conflict('El programa no admite nuevas inscripciones.');
   }
 
   /** Número nuevo normalizado, o null si no se pidió o es el mismo de la tarjeta. */
@@ -1215,9 +1301,11 @@ export class PgNextRepository {
     token: string;
     expires_at: string;
     phone_changed: boolean;
+    recovered: boolean;
     card: CardView;
   }> {
     return withTransaction(this.pool, async (client) => {
+      await this.purgeClosed(client);
       const transfer = (
         await client.query<{
           id: string;
@@ -1240,6 +1328,8 @@ export class PgNextRepository {
           'El código de renovación no es válido o venció.',
         );
       let card = await this.card(client, transfer.card_id);
+      if (this.isClosed(card))
+        return this.recoverClosed(client, card, transfer, input, now);
       await this.activeCard(card);
       await client.query(
         'UPDATE card_transfers SET consumed_at=$2 WHERE id=$1',
@@ -1285,9 +1375,133 @@ export class PgNextRepository {
       return {
         ...session,
         phone_changed: phoneChanged,
+        recovered: false,
         card: await this.view(client, card),
       };
     });
+  }
+
+  /**
+   * GRACE-001: recuperar una tarjeta cerrada dentro del plazo. Se crea una
+   * tarjeta nueva desde cero (reinscripción) para el número de la cerrada o el
+   * número nuevo, y se abre sesión en este celular. La cerrada sigue en el
+   * historial hasta que se purgue.
+   */
+  private async recoverClosed(
+    client: PoolClient,
+    card: CardRow,
+    transfer: {
+      id: string;
+      created_by: string;
+      new_phone: string | null;
+      new_country: string | null;
+    },
+    input: {
+      currentSessionId?: string | undefined;
+      userAgent?: string | undefined;
+    },
+    now: Date,
+  ) {
+    this.programOpen(card);
+    const phone = transfer.new_phone ?? card.customer_phone;
+    if (!phone) throw conflict('La tarjeta no tiene teléfono.');
+    const phoneChanged =
+      transfer.new_phone !== null && transfer.new_phone !== card.customer_phone;
+    const customerId = phoneChanged
+      ? await this.customerForPhone(
+          client,
+          phone,
+          transfer.new_country ?? 'CO',
+          card.program_id,
+        )
+      : card.customer_id;
+    if (!phoneChanged) {
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+        [`customer:${phone}`],
+      );
+      await this.ensurePhoneFree(client, phone, card.program_id);
+    }
+    const previous =
+      (
+        await client.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM memberships WHERE user_id=$1 AND program_id=$2 AND status='closed'",
+          [customerId, card.program_id],
+        )
+      ).rows[0]?.n ?? 0;
+    const created = await this.createMembership(
+      client,
+      customerId,
+      { id: card.program_id, stamps_required: card.stamps_required },
+      Math.max(previous, 1),
+    );
+    await client.query('UPDATE card_transfers SET consumed_at=$2 WHERE id=$1', [
+      transfer.id,
+      now,
+    ]);
+    await client.query(
+      'UPDATE customer_sessions SET revoked_at=$2 WHERE id=$1::uuid AND revoked_at IS NULL',
+      [input.currentSessionId ?? null, now],
+    );
+    const session = await this.deviceSession(
+      client,
+      customerId,
+      created.cardId,
+      input.userAgent,
+    );
+    await this.audit(client, {
+      actor: transfer.created_by,
+      restaurant: card.restaurant_id,
+      action: 'CARD_RECOVERED',
+      resource: created.membershipId,
+      details: {
+        card_id: created.cardId,
+        closed_card_id: card.id,
+        transfer_id: transfer.id,
+        phone_changed: phoneChanged,
+        phone: maskPhone(phone),
+      },
+    });
+    return {
+      ...session,
+      phone_changed: phoneChanged,
+      recovered: true,
+      card: await this.view(client, await this.card(client, created.cardId)),
+    };
+  }
+
+  /** Cliente del número (lo crea si no existe); el número no puede tener tarjeta abierta. */
+  private async customerForPhone(
+    client: PoolClient,
+    phone: string,
+    country: string,
+    programId: string,
+  ): Promise<string> {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      `customer:${phone}`,
+    ]);
+    await this.ensurePhoneFree(client, phone, programId);
+    const existing = (
+      await client.query<{ id: string; status: string }>(
+        'SELECT id,status FROM customers WHERE phone=$1',
+        [phone],
+      )
+    ).rows[0];
+    if (existing && existing.status !== 'active') throw forbidden();
+    if (existing) return existing.id;
+    const id = randomUUID();
+    const now = this.now();
+    await client.query(
+      `INSERT INTO users(id,full_name,phone,status,created_at,updated_at)
+       VALUES($1,'Cliente',$2,'active',$3,$3)`,
+      [id, phone, now],
+    );
+    await client.query(
+      `INSERT INTO customers(id,phone,country,status,created_at,updated_at)
+       VALUES($1,$2,$3,'active',$4,$4)`,
+      [id, phone, country, now],
+    );
+    return id;
   }
 
   /**
@@ -1301,39 +1515,19 @@ export class PgNextRepository {
     phone: string,
     country: string,
   ) {
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-      `customer:${phone}`,
-    ]);
-    await this.ensurePhoneFree(client, phone, card.program_id);
-    let customer = (
-      await client.query<{ id: string; status: string }>(
-        'SELECT id,status FROM customers WHERE phone=$1',
-        [phone],
-      )
-    ).rows[0];
-    if (customer && customer.status !== 'active') throw forbidden();
-    if (!customer) {
-      const id = randomUUID();
-      const now = this.now();
-      await client.query(
-        `INSERT INTO users(id,full_name,phone,status,created_at,updated_at)
-         VALUES($1,'Cliente',$2,'active',$3,$3)`,
-        [id, phone, now],
-      );
-      await client.query(
-        `INSERT INTO customers(id,phone,country,status,created_at,updated_at)
-         VALUES($1,$2,$3,'active',$4,$4)`,
-        [id, phone, country, now],
-      );
-      customer = { id, status: 'active' };
-    }
+    const customerId = await this.customerForPhone(
+      client,
+      phone,
+      country,
+      card.program_id,
+    );
     await client.query('UPDATE memberships SET user_id=$2 WHERE id=$1', [
       card.membership_id,
-      customer.id,
+      customerId,
     ]);
   }
 
-  /** Tarjetas activas del restaurante para admin y empleados (las cerradas se borran). */
+  /** Tarjetas del restaurante para admin y empleados: activas y cerradas en su periodo de gracia. */
   async listRestaurantCards(
     userId: string,
     restaurantId: string,
@@ -1345,6 +1539,7 @@ export class PgNextRepository {
           ? null
           : normalizePhone(filter.phone, filter.country);
       await this.restaurantStaff(client, userId, restaurantId);
+      await this.purgeClosed(client);
       const rows = (
         await client.query<{
           card_id: string;
@@ -1368,8 +1563,8 @@ export class PgNextRepository {
            JOIN memberships m ON m.id=c.membership_id
            JOIN loyalty_programs p ON p.id=m.program_id
            JOIN users u ON u.id=m.user_id
-           WHERE p.restaurant_id=$1 AND m.status<>'closed' AND ($2::text IS NULL OR u.phone=$2)
-           ORDER BY m.joined_at DESC,c.id LIMIT 500`,
+           WHERE p.restaurant_id=$1 AND ($2::text IS NULL OR u.phone=$2)
+           ORDER BY (m.status='closed'),m.joined_at DESC,c.id LIMIT 500`,
           [restaurantId, phone],
         )
       ).rows;
@@ -1378,6 +1573,7 @@ export class PgNextRepository {
         stamps: row.stamps ?? 0,
         joined_at: row.joined_at.toISOString(),
         closed_at: row.closed_at?.toISOString() ?? null,
+        purge_at: this.purgeAt(row.status, row.closed_at),
         phone_masked: maskPhoneGrouped(full),
       }));
     });
@@ -1395,6 +1591,7 @@ export class PgNextRepository {
         userId,
         restaurantId,
       );
+      await this.purgeClosed(client);
       const card = await this.card(client, cardId, restaurantId);
       const membership = (
         await client.query<{
@@ -1470,6 +1667,10 @@ export class PgNextRepository {
           : null,
         joined_at: membership.joined_at.toISOString(),
         closed_at: iso(membership.closed_at),
+        purge_at: this.purgeAt(
+          card.membership_status === 'closed' ? 'closed' : 'active',
+          membership.closed_at,
+        ),
         close_reason: membership.close_reason,
         is_reenrollment: membership.is_reenrollment,
         previous_cards_count: membership.previous_cards_count,

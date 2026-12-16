@@ -349,7 +349,7 @@ function CustomerCardDetail({
               <>
                 <h2>Salir del programa</h2>
                 <p className="notice" role="alert">
-                  Tu tarjeta se borrará con sus {cycle?.stamps ?? 0} sellos.
+                  Vas a perder tus {cycle?.stamps ?? 0} sellos.
                   {pendingRewards > 0 &&
                     ` Tienes ${pendingRewards} ${pendingRewards === 1 ? 'premio sin reclamar y lo vas' : 'premios sin reclamar y los vas'} a perder.`}
                 </p>
@@ -368,8 +368,9 @@ function CustomerCardDetail({
                 ) : (
                   <>
                     <p className="field-hint">
-                      Esta acción no se puede deshacer. Si vuelves, tendrás una
-                      tarjeta nueva desde cero. ¿Seguro que quieres salir?
+                      Los sellos no se recuperan. Durante 10 días el local puede
+                      darte una tarjeta nueva desde cero; después se borra.
+                      ¿Seguro que quieres salir?
                     </p>
                     <ErrorNotice error={closeCard.error} />
                     <div className="button-row">
