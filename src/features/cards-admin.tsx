@@ -36,7 +36,7 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
     <>
       <PageTitle
         title="Tarjetas"
-        description="Tarjetas activas de tus clientes. Si un cliente cambia de celular o de número, ábrela y usa «Renovar tarjeta»."
+        description="Tus clientes. Si alguien cambia de celular o de número, abre su tarjeta y usa «Renovar tarjeta». Las cerradas se pueden recuperar durante 10 días."
       />
       <ErrorNotice error={list.error} retry={() => void list.refetch()} />
       {list.isLoading && <Loading />}
@@ -76,6 +76,9 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
                       {formatDate(row.joined_at)}
                       {row.closed_at && (
                         <span>Cierre {formatDate(row.closed_at)}</span>
+                      )}
+                      {row.purge_at && (
+                        <span>Se borra el {formatDate(row.purge_at)}</span>
                       )}
                     </td>
                     <td>
@@ -122,6 +125,7 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
                 <p className="muted">
                   Inicio {formatDate(row.joined_at)}
                   {row.closed_at && ` · Cierre ${formatDate(row.closed_at)}`}
+                  {row.purge_at && ` · Se borra el ${formatDate(row.purge_at)}`}
                 </p>
                 <span className={`badge badge-${row.status}`}>
                   {row.status === 'active' ? 'Activa' : 'Cerrada'}
@@ -203,8 +207,13 @@ function CardDetail({
       <p className="muted">
         Inicio {formatDate(data.joined_at)}
         {data.closed_at && ` · Cierre ${formatDate(data.closed_at)}`}
-        {data.close_reason && ` (${data.close_reason})`}
       </p>
+      {data.purge_at && (
+        <p className="notice">
+          El cliente salió del programa. Puedes recuperar su tarjeta (empieza
+          desde cero) hasta el {formatDate(data.purge_at)}; después se borra.
+        </p>
+      )}
       {data.is_reenrollment && (
         <p className="notice">
           Reinscrito ({data.previous_cards_count} anteriores)
@@ -275,27 +284,33 @@ function CardDetail({
       ))}
     </section>
   );
-  const transferPanel = data && data.status === 'active' && (
-    <section className="panel stack" aria-label="Renovar tarjeta">
-      <h2>Renovar tarjeta</h2>
+  const closed = data?.status === 'closed';
+  const transferPanel = data && (
+    <section
+      className="panel stack"
+      aria-label={closed ? 'Recuperar tarjeta' : 'Renovar tarjeta'}
+    >
+      <h2>{closed ? 'Recuperar tarjeta' : 'Renovar tarjeta'}</h2>
       <p className="muted">
-        Para un cliente que cambió de celular o de número. Conserva sus sellos y
-        premios; el celular anterior deja de ver la tarjeta. El QR es de un solo
-        uso y vence en 10 minutos.
+        {closed
+          ? 'El cliente recibe en su celular una tarjeta nueva desde cero (0 sellos), con su mismo número o uno nuevo. El QR es de un solo uso y vence en 10 minutos.'
+          : 'Para un cliente que cambió de celular o de número. Conserva sus sellos y premios; el celular anterior deja de ver la tarjeta. El QR es de un solo uso y vence en 10 minutos.'}
       </p>
       {issued ? (
         left > 0 ? (
           <>
             <p role="status">
               {issued.phone_changed
-                ? 'Al escanearlo, la tarjeta pasa al número nuevo. '
+                ? closed
+                  ? 'La tarjeta nueva quedará con el número nuevo. '
+                  : 'Al escanearlo, la tarjeta pasa al número nuevo. '
                 : ''}
               Pide al cliente que escanee este QR con su celular. Vence en{' '}
               {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}.
             </p>
             <ShareQr
               value={issued.url}
-              title="QR de renovación"
+              title={closed ? 'QR de recuperación' : 'QR de renovación'}
               description="Un solo uso."
             />
           </>
@@ -353,7 +368,9 @@ function CardDetail({
             ? 'Generando…'
             : issued
               ? 'Generar otro QR'
-              : 'Generar QR de renovación'}
+              : closed
+                ? 'Generar QR de recuperación'
+                : 'Generar QR de renovación'}
         </Button>
       </form>
     </section>

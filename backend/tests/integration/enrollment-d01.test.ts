@@ -170,7 +170,7 @@ describe('NEXT-006 D-01 inscripción por teléfono, cierre y transferencia', () 
     expect(await openMemberships('+573101000003')).toBe(1);
   });
 
-  it('RENEW-001: cerrar borra la tarjeta con sus sellos, premios y compras; solo queda la auditoría', async () => {
+  it('GRACE-001: cerrar deja la tarjeta cerrada 10 días (sin sellos ni premios) y después se borra', async () => {
     const first = await enroll('3101000004');
     const token = first.headers.get('x-customer-token') ?? '';
     const cardId = (await first.json()).data.card.id;
@@ -207,29 +207,25 @@ describe('NEXT-006 D-01 inscripción por teléfono, cierre y transferencia', () 
       stamps_lost: 1,
       rewards_lost: 1,
     });
-    expect(
-      await count('SELECT count(*)::int AS n FROM loyalty_cards WHERE id=$1', [
-        cardId,
-      ]),
-    ).toBe(0);
-    expect(
-      await count(
-        "SELECT count(*)::int AS n FROM memberships m JOIN customers c ON c.id=m.user_id WHERE c.phone='+573101000004'",
-      ),
-    ).toBe(0);
-    expect(
-      await count(
-        `SELECT count(*)::int AS n FROM purchases WHERE sale_reference LIKE 'CLOSE-%'`,
-      ),
-    ).toBe(0);
+    const rows = await database.pool.query(
+      `SELECT m.status AS m,c.status AS c,
+        (SELECT array_agg(status) FROM rewards WHERE membership_id=m.id) AS rewards
+       FROM loyalty_cards c JOIN memberships m ON m.id=c.membership_id WHERE c.id=$1`,
+      [cardId],
+    );
+    expect(rows.rows[0]).toMatchObject({
+      m: 'closed',
+      c: 'closed',
+      rewards: ['cancelled'],
+    });
     const audit = await database.pool.query(
       "SELECT details FROM audit_events WHERE action='CARD_CLOSED' AND details->>'card_id'=$1",
       [cardId],
     );
     expect(audit.rows[0].details).toMatchObject({
-      deleted: true,
       stamps_lost: 1,
       rewards_lost: 1,
+      purge_at: expect.any(String),
       phone: expect.not.stringContaining('1000004'),
     });
     const afterClose = await request('GET', '/customer/cards', {
@@ -237,9 +233,49 @@ describe('NEXT-006 D-01 inscripción por teléfono, cierre y transferencia', () 
     });
     expect(afterClose.status).toBe(401);
     expect(await auditCount('CARD_CLOSED')).toBe(before + 1);
+
+    // Visible para el empleado como cerrada, con la fecha en que se borra.
+    const list = await request('GET', `/restaurants/${restaurant}/cards`, {
+      actor: employee,
+    });
+    const row = (
+      (await list.json()).data as Array<{
+        card_id: string;
+        status: string;
+        purge_at: string | null;
+      }>
+    ).find((item) => item.card_id === cardId);
+    expect(row?.status).toBe('closed');
+    expect(Date.parse(row?.purge_at ?? '')).toBeGreaterThan(Date.now());
+
+    // Pasados 10 días se borra con sus compras y premios.
+    skewMs = 11 * 24 * 60 * 60 * 1000;
+    try {
+      const later = await request('GET', `/restaurants/${restaurant}/cards`, {
+        actor: owner,
+      });
+      expect(later.status).toBe(200);
+      expect(
+        (await later.json()).data.some(
+          (item: { card_id: string }) => item.card_id === cardId,
+        ),
+      ).toBe(false);
+    } finally {
+      skewMs = 0;
+    }
+    expect(
+      await count('SELECT count(*)::int AS n FROM loyalty_cards WHERE id=$1', [
+        cardId,
+      ]),
+    ).toBe(0);
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM purchases WHERE sale_reference LIKE 'CLOSE-%'`,
+      ),
+    ).toBe(0);
   });
 
-  it('RENEW-001: el mismo número vuelve tras salir y obtiene una tarjeta nueva desde cero', async () => {
+  it('GRACE-001: si el mismo número vuelve solo, obtiene una tarjeta nueva desde cero y la cerrada se borra', async () => {
     const first = await enroll('3101000005');
     const token = first.headers.get('x-customer-token') ?? '';
     const oldCard = (await first.json()).data.card.id;
@@ -438,20 +474,107 @@ describe('NEXT-006 D-01 inscripción por teléfono, cierre y transferencia', () 
     expect((await again.json()).data.card.balance).toBe(0);
   });
 
-  it('RENEW-001: una tarjeta cerrada ya no existe y no se puede renovar', async () => {
+  it('GRACE-001: el empleado recupera una tarjeta cerrada: tarjeta nueva desde cero en el celular del cliente', async () => {
     const first = await enroll('3101000012');
     const token = first.headers.get('x-customer-token') ?? '';
-    const cardId = (await first.json()).data.card.id;
-    await request('POST', `/customer/cards/${cardId}/close`, {
+    const closedId = (await first.json()).data.card.id;
+    const qr = await request('GET', `/customer/cards/${closedId}/qr`, {
+      customer: token,
+    });
+    expect(
+      (
+        await request('POST', '/operator/purchases', {
+          actor: employee,
+          key: 'recover-1',
+          body: {
+            restaurant_id: restaurant,
+            token: (await qr.json()).data.token,
+            sale_reference: 'RC-1',
+          },
+        })
+      ).status,
+    ).toBe(201);
+    await request('POST', `/customer/cards/${closedId}/close`, {
       customer: token,
       body: { confirm: true },
     });
-    const issued = await request(
-      'POST',
-      `/restaurants/${restaurant}/cards/${cardId}/transfers`,
-      { actor: employee },
+    const path = `/restaurants/${restaurant}/cards/${closedId}/transfers`;
+    const issued = await request('POST', path, { actor: employee });
+    expect(issued.status).toBe(201);
+    const issuedBody = (await issued.json()).data;
+    expect(issuedBody.recovery).toBe(true);
+
+    const claimed = await request('POST', '/customer/transfers/claim', {
+      body: { token: issuedBody.token },
+    });
+    expect(claimed.status).toBe(201);
+    const body = (await claimed.json()).data;
+    expect(body.recovered).toBe(true);
+    expect(body.card.id).not.toBe(closedId);
+    expect(body.card.balance).toBe(0);
+    const session = claimed.headers.get('x-customer-token') ?? '';
+    const mine = await request('GET', '/customer/cards', { customer: session });
+    expect((await mine.json()).data[0].id).toBe(body.card.id);
+    expect(await openMemberships('+573101000012')).toBe(1);
+    expect(await auditCount('CARD_RECOVERED')).toBeGreaterThanOrEqual(1);
+
+    // La nueva queda marcada como reinscrita y la cerrada sigue en el historial.
+    const detail = await request(
+      'GET',
+      `/restaurants/${restaurant}/cards/${body.card.id}`,
+      { actor: owner },
     );
-    expect(issued.status).toBe(404);
+    const detailBody = (await detail.json()).data;
+    expect(detailBody.is_reenrollment).toBe(true);
+    expect(detailBody.previous_cards[0].card_id).toBe(closedId);
+
+    // Con la tarjeta nueva activa no se puede recuperar otra vez.
+    const again = await request('POST', path, { actor: employee });
+    expect(again.status).toBe(409);
+    expect((await again.json()).error.code).toBe('CARD_ALREADY_ACTIVE');
+  });
+
+  it('GRACE-001: recuperar con número nuevo crea la tarjeta para ese número; vencido el plazo da 404', async () => {
+    const first = await enroll('3101000013');
+    const token = first.headers.get('x-customer-token') ?? '';
+    const closedId = (await first.json()).data.card.id;
+    await request('POST', `/customer/cards/${closedId}/close`, {
+      customer: token,
+      body: { confirm: true },
+    });
+    const path = `/restaurants/${restaurant}/cards/${closedId}/transfers`;
+    const issued = await request('POST', path, {
+      actor: owner,
+      body: { phone: '3101000014', country: 'CO' },
+    });
+    expect(issued.status).toBe(201);
+    const claimed = await request('POST', '/customer/transfers/claim', {
+      body: { token: (await issued.json()).data.token },
+    });
+    expect(claimed.status).toBe(201);
+    const body = (await claimed.json()).data;
+    expect(body).toMatchObject({ recovered: true, phone_changed: true });
+    expect(await openMemberships('+573101000014')).toBe(1);
+    expect(await openMemberships('+573101000013')).toBe(0);
+
+    const second = await enroll('3101000015');
+    const secondToken = second.headers.get('x-customer-token') ?? '';
+    const expiredId = (await second.json()).data.card.id;
+    await request('POST', `/customer/cards/${expiredId}/close`, {
+      customer: secondToken,
+      body: { confirm: true },
+    });
+    skewMs = 11 * 24 * 60 * 60 * 1000;
+    try {
+      const late = await request(
+        'POST',
+        `/restaurants/${restaurant}/cards/${expiredId}/transfers`,
+        { actor: employee },
+      );
+      expect(late.status).toBe(404);
+    } finally {
+      skewMs = 0;
+    }
   });
 
   it('rechaza el sexto intento de inscripción desde la misma IP en una hora', async () => {

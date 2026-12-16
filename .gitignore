@@ -15,6 +15,7 @@ playwright-report/
 *.log
 
 # Configuración local y secretos
+backups/
 .env
 .env.*
 !.env.example

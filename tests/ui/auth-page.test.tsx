@@ -1,7 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPage } from '../../src/features/auth-page';
 import { resetAuthProviderCache } from '../../src/lib/auth-provider-kind';
+
+// El registro se resuelve en varias vueltas del event loop: con toda la suite
+// en paralelo (o en el runner del CI) 1 s no siempre alcanza.
+configure({ asyncUtilTimeout: 5000 });
 
 const auth = vi.hoisted(() => ({
   user: null as null | { email: string },
