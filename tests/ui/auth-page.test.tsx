@@ -73,7 +73,10 @@ describe('ACCESS-001 destino y errores de acceso', () => {
         '/cards',
       ),
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Revisa tu correo');
+    // El aviso aparece al resolver signup: en un runner lento llega después.
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Revisa tu correo',
+    );
   });
   it('conserva el enlace de inscripción en Google y correo', async () => {
     window.history.replaceState(
