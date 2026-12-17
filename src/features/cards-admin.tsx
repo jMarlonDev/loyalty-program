@@ -1,4 +1,4 @@
-import { ArrowLeft, CreditCard } from 'lucide-react';
+import { ArrowLeft, ChevronRight, CreditCard } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import {
   Empty,
@@ -18,6 +18,7 @@ import { countries } from './enrollment';
 
 export function CardsPanel({ restaurantId }: { restaurantId: string }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'active' | 'closed'>('all');
   const desktop = useDesktop();
   const list = useResource<AdminCardRow[]>(
     selected ? null : `/restaurants/${restaurantId}/cards`,
@@ -32,6 +33,29 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
         onOpen={setSelected}
       />
     );
+  const rows = list.data ?? [];
+  const counts = {
+    all: rows.length,
+    active: rows.filter((row) => row.status === 'active').length,
+    closed: rows.filter((row) => row.status === 'closed').length,
+  };
+  const visible =
+    filter === 'all' ? rows : rows.filter((row) => row.status === filter);
+  const statusCell = (row: AdminCardRow) => (
+    <div className="card-status">
+      <div className="badge-group">
+        <span className={`badge badge-${row.status}`}>
+          {row.status === 'active' ? 'Activa' : 'Cerrada'}
+        </span>
+        {row.is_reenrollment && <span className="badge">Reinscrita</span>}
+      </div>
+      {row.purge_at && (
+        <span className="card-status-hint">
+          Se borra el {formatDate(row.purge_at)}
+        </span>
+      )}
+    </div>
+  );
   return (
     <>
       <PageTitle
@@ -40,13 +64,39 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
       />
       <ErrorNotice error={list.error} retry={() => void list.refetch()} />
       {list.isLoading && <Loading />}
-      {!list.isLoading && !list.error && !list.data?.length && (
+      {!list.isLoading && !list.error && !rows.length && (
         <Empty title="Aún no hay tarjetas">
           Cuando un cliente se una desde el QR del restaurante aparecerá aquí.
         </Empty>
       )}
+      {rows.length > 0 && (
+        <fieldset className="segmented cards-filter">
+          <legend className="sr-only">Filtrar tarjetas</legend>
+          {(
+            [
+              ['all', 'Todas'],
+              ['active', 'Activas'],
+              ['closed', 'Cerradas'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={filter === value ? 'selected' : undefined}
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label}{' '}
+              <span className="cards-filter-count">{counts[value]}</span>
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {rows.length > 0 && !visible.length && (
+        <p className="muted">No hay tarjetas en este filtro.</p>
+      )}
       {desktop ? (
-        !!list.data?.length && (
+        visible.length > 0 && (
           <div className="table-scroll cards-table">
             <table className="data-table">
               <caption className="sr-only">Clientes inscritos</caption>
@@ -55,7 +105,7 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
                   <th scope="col">Teléfono</th>
                   <th scope="col">Programa</th>
                   <th scope="col">Sellos</th>
-                  <th scope="col">Premios pendientes</th>
+                  <th scope="col">Premios</th>
                   <th scope="col">Inicio</th>
                   <th scope="col">Estado</th>
                   <th scope="col">
@@ -64,42 +114,34 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {list.data.map((row) => (
-                  <tr key={row.card_id}>
-                    <th scope="row" className="cell-wrap">
+                {visible.map((row) => (
+                  <tr
+                    key={row.card_id}
+                    className={
+                      row.status === 'closed' ? 'row-closed' : undefined
+                    }
+                  >
+                    <th scope="row" className="cell-phone">
                       {row.phone_masked}
                     </th>
                     <td className="cell-wrap">{row.program_name}</td>
-                    <td>{row.stamps}</td>
-                    <td>{row.pending_rewards}</td>
-                    <td>
+                    <td className="cell-num">{row.stamps}</td>
+                    <td className="cell-num">{row.pending_rewards}</td>
+                    <td className="cell-date">
                       {formatDate(row.joined_at)}
                       {row.closed_at && (
                         <span>Cierre {formatDate(row.closed_at)}</span>
                       )}
-                      {row.purge_at && (
-                        <span>Se borra el {formatDate(row.purge_at)}</span>
-                      )}
                     </td>
-                    <td>
-                      <div className="badge-group">
-                        <span className={`badge badge-${row.status}`}>
-                          {row.status === 'active' ? 'Activa' : 'Cerrada'}
-                        </span>
-                        {row.is_reenrollment && (
-                          <span className="badge">
-                            Reinscrito ({row.previous_cards_count} anteriores)
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
+                    <td>{statusCell(row)}</td>
+                    <td className="cell-action">
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         aria-label={`Ver detalle de ${row.phone_masked}`}
                         onClick={() => setSelected(row.card_id)}
                       >
-                        Ver detalle
+                        Ver
+                        <ChevronRight size={16} />
                       </Button>
                     </td>
                   </tr>
@@ -109,9 +151,15 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
           </div>
         )
       ) : (
-        <div className="entity-list">
-          {list.data?.map((row) => (
-            <article className="entity-row" key={row.card_id}>
+        <div className="entity-list cards-list">
+          {visible.map((row) => (
+            <button
+              type="button"
+              className={`entity-row card-row${row.status === 'closed' ? ' row-closed' : ''}`}
+              key={row.card_id}
+              aria-label={`Ver detalle de ${row.phone_masked}`}
+              onClick={() => setSelected(row.card_id)}
+            >
               <div className="entity-icon">
                 <CreditCard size={22} />
               </div>
@@ -120,26 +168,20 @@ export function CardsPanel({ restaurantId }: { restaurantId: string }) {
                 <p className="muted">
                   {row.program_name} · {row.stamps} sellos
                   {row.pending_rewards > 0 &&
-                    ` · ${row.pending_rewards} premio(s) pendiente(s)`}
+                    ` · ${row.pending_rewards} premio(s)`}
                 </p>
                 <p className="muted">
                   Inicio {formatDate(row.joined_at)}
                   {row.closed_at && ` · Cierre ${formatDate(row.closed_at)}`}
-                  {row.purge_at && ` · Se borra el ${formatDate(row.purge_at)}`}
                 </p>
-                <span className={`badge badge-${row.status}`}>
-                  {row.status === 'active' ? 'Activa' : 'Cerrada'}
-                </span>{' '}
-                {row.is_reenrollment && (
-                  <span className="badge">
-                    Reinscrito ({row.previous_cards_count} anteriores)
-                  </span>
-                )}
+                {statusCell(row)}
               </div>
-              <Button variant="ghost" onClick={() => setSelected(row.card_id)}>
-                Ver detalle
-              </Button>
-            </article>
+              <ChevronRight
+                size={20}
+                className="card-row-chevron"
+                aria-hidden="true"
+              />
+            </button>
           ))}
         </div>
       )}
