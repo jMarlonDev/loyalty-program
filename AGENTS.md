@@ -428,3 +428,9 @@ A solicitud del usuario se detuvo mediante SIGTERM la instancia Vite de este pro
   - No se ejecutaron navegador ni build.
 - Git: remoto cambiado a SSH. El usuario autorizó el push de `develop`; las ramas `feat/*` se subieron para PR y los merges los hace el usuario. Detalle en `CLAUDE.md`.
 - Pendiente: aislar los tests dependientes del orden, pruebas en navegador y Fase 1 (login local de staff, sucursales/invitaciones, espera de 4 h).
+
+### Alta del primer negocio sin sidebar — 2026-12-17
+
+- `WorkspacePage`: con sesión de personal y sin restaurante (`needsBusiness`), se renderiza una vista centrada (`onboarding-shell` / `onboarding-topbar` / `onboarding-content` / `onboarding-card`) sin `app-shell` ni `.sidebar`; la barra superior mínima conserva marca, correo y «Cerrar sesión». Al crear el restaurante (`RestaurantForm` → `onCreated`) vuelve el panel completo con sidebar y navegación. «Nuevo restaurante» con negocio existente conserva el sidebar.
+- Estilos en `src/styles/theme.css` (tokens existentes, animación `ui-rise` y `prefers-reduced-motion`); correo oculto en ≤ 600 px. Pruebas en `tests/ui/workspace.test.tsx`: sin negocio no hay `.sidebar`/`.app-shell` y el formulario está en `.onboarding-card`; con negocio el sidebar y la navegación existen.
+- Verificación: `npm run check` correcto (321 UI/servidor, 10 tooling, 276 unit); `npm run build` correcto; capturas de navegador con `@playwright/test` y APIs interceptadas (sin tocar la BD) en escritorio 1366×768 y móvil 390×844, y tras crear restaurante aparece el sidebar. Servidor temporal en 3100 detenido y scripts/caché retirados. Sin cambios de datos, `.env`, esquema, commit ni push.

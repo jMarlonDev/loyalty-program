@@ -634,6 +634,94 @@ hr {
   gap: 20px;
 }
 
+/* ── Alta del primer negocio (sin panel lateral) ─────────── */
+.onboarding-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.onboarding-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--nav-h);
+  padding: 0 clamp(16px, 4vw, 40px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(20, 27, 69, 0.04);
+}
+.onboarding-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.onboarding-session > span {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.onboarding-session > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color 220ms var(--ui-ease),
+    color 200ms ease;
+}
+.onboarding-session > button:hover {
+  background: rgba(59, 79, 216, 0.08);
+  color: var(--ink);
+}
+.onboarding-content {
+  flex: 1;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  padding: clamp(28px, 6vh, 64px) clamp(16px, 4vw, 40px) clamp(36px, 8vh, 72px);
+}
+.onboarding-card {
+  width: 100%;
+  max-width: 620px;
+}
+.onboarding-card > * {
+  animation: ui-rise 460ms var(--ui-ease) backwards;
+}
+.onboarding-card > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.onboarding-card > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.onboarding-card > .page-title {
+  margin-top: 0;
+}
+.onboarding-card > .panel {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .onboarding-session > span {
+    display: none;
+  }
+  .onboarding-card > .page-title {
+    margin-bottom: 24px;
+  }
+}
+
 /* ── Escritorio ──────────────────────────────────────────── */
 @media (min-width: 901px) {
   /* Menú lateral a toda la altura, fijo al hacer scroll; la sesión, abajo. */
@@ -1753,6 +1841,7 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
   .public-page *,
   .auth-page *,
   .standalone *,
+  .onboarding-shell *,
   .dialog-content,
   .dialog-overlay {
     animation: none;
