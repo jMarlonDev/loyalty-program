@@ -127,6 +127,9 @@ export function OperationsPanel({
   const [opError, setOpError] = useState<unknown>(null);
   const [chosenLocation, setChosenLocation] = useState(readLastLocation);
   const manual = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (desktop && manual.current) manual.current.open = true;
+  }, [desktop]);
   const autoLookup = useRef(false);
   const lookupRef = useRef<(value: string, kind: ScanPurpose) => Promise<void>>(
     async () => {},
@@ -348,69 +351,72 @@ export function OperationsPanel({
             }}
           />
         )}
-        <details className="token-details" ref={manual}>
-          <summary>¿No funciona la cámara? Escribe el código</summary>
-          <form
-            className="scan-form panel"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void lookupValue(token);
-            }}
-          >
-            <div className="scan-symbol">
-              <ScanLine size={27} />
-            </div>
-            <Field
-              label="Código o enlace del QR"
-              hint="Usa la cámara, tu lector o pega el código que muestra el cliente."
-            >
-              {(id) => (
-                <Input
-                  id={id}
-                  value={token}
-                  onChange={(event) => {
-                    setToken(event.target.value);
-                    const inferred = inferScanPurpose(
-                      event.target.value,
-                      window.location.origin,
-                    );
-                    if (inferred) setPurpose(inferred);
-                  }}
-                  placeholder="Código del QR"
-                  data-manual-code
-                  inputMode="text"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  disabled={scanAction.isPending}
-                  required
-                  maxLength={2048}
-                />
-              )}
-            </Field>
-            <Field label="Tipo de código">
-              {(id) => (
-                <select
-                  id={id}
-                  className="input"
-                  value={purpose}
-                  onChange={(event) =>
-                    setPurpose(event.target.value as ScanPurpose)
-                  }
-                >
-                  <option value="card">Tarjeta del cliente</option>
-                  <option value="reward">Comprobante de premio</option>
-                </select>
-              )}
-            </Field>
-            <Button disabled={scanAction.isPending} type="submit">
-              <QrCode size={18} />
-              {scanAction.isPending ? 'Buscando…' : 'Usar código'}
-            </Button>
-          </form>
-        </details>
       </div>
+      {/* En PC el código a mano va en la columna derecha, bajo el resultado,
+          y abierto; en el móvil queda plegado bajo el escáner. */}
+      <details className="token-details ops-manual" ref={manual}>
+        <summary>¿No funciona la cámara? Escribe el código</summary>
+        <form
+          className="scan-form panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void lookupValue(token);
+          }}
+        >
+          <div className="scan-symbol">
+            <ScanLine size={27} />
+          </div>
+          <Field label="Código o enlace del QR">
+            {(id) => (
+              <Input
+                id={id}
+                value={token}
+                onChange={(event) => {
+                  setToken(event.target.value);
+                  const inferred = inferScanPurpose(
+                    event.target.value,
+                    window.location.origin,
+                  );
+                  if (inferred) setPurpose(inferred);
+                }}
+                placeholder="Código del QR"
+                data-manual-code
+                inputMode="text"
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                disabled={scanAction.isPending}
+                required
+                maxLength={2048}
+              />
+            )}
+          </Field>
+          <Field label="Tipo de código">
+            {(id) => (
+              <select
+                id={id}
+                className="input"
+                value={purpose}
+                onChange={(event) =>
+                  setPurpose(event.target.value as ScanPurpose)
+                }
+              >
+                <option value="card">Tarjeta</option>
+                <option value="reward">Premio</option>
+              </select>
+            )}
+          </Field>
+          <Button disabled={scanAction.isPending} type="submit">
+            <QrCode size={18} />
+            {scanAction.isPending ? 'Buscando…' : 'Usar código'}
+          </Button>
+          <p className="field-hint scan-form-hint">
+            Usa tu lector o pega el código que el cliente ve en «Mostrar código
+            para copiar», bajo el QR de su tarjeta.
+          </p>
+        </form>
+      </details>
       <div className="ops-result">
         <ErrorNotice error={error} />
         {showGuide && (

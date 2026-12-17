@@ -185,8 +185,8 @@ describe('administración de tarjetas', () => {
       expires_at: new Date(Date.now() + 600_000).toISOString(),
     });
     render(<CardsPanel restaurantId="r1" />);
-    expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    expect(screen.getByText('Reinscrita')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle/ }));
     expect(await screen.findByText('+573001234567')).toBeVisible();
     expect(
       screen.getByRole('heading', { name: 'Renovar tarjeta' }),
@@ -210,7 +210,7 @@ describe('administración de tarjetas', () => {
       phone_changed: true,
     });
     render(<CardsPanel restaurantId="r1" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle/ }));
     fireEvent.click(await screen.findByLabelText(/cambió de número/));
     fireEvent.change(screen.getByLabelText('Número nuevo'), {
       target: { value: '311 222 3344' },
@@ -235,7 +235,7 @@ describe('administración de tarjetas', () => {
       recovery: true,
     });
     render(<CardsPanel restaurantId="r1" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalle/ }));
     expect(
       await screen.findByText(/Puedes recuperar su tarjeta/),
     ).toBeVisible();
@@ -252,7 +252,7 @@ describe('administración de tarjetas', () => {
   it('en móvil muestra la lista y no la tabla', () => {
     render(<CardsPanel restaurantId="r1" />);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
+    expect(screen.getByText('Reinscrita')).toBeVisible();
   });
   it('en PC muestra una tabla con encabezados y acción accesible', () => {
     setDesktop(true);
@@ -262,15 +262,24 @@ describe('administración de tarjetas', () => {
       'Teléfono',
       'Programa',
       'Sellos',
-      'Premios pendientes',
+      'Premios',
       'Inicio',
       'Estado',
     ])
       expect(screen.getByRole('columnheader', { name })).toBeVisible();
-    expect(screen.getByText('Reinscrito (2 anteriores)')).toBeVisible();
+    expect(screen.getByText('Reinscrita')).toBeVisible();
     expect(
       screen.getByRole('button', { name: /Ver detalle.*45 67/ }),
     ).toBeVisible();
+  });
+  it('filtra activas y cerradas con sus contadores', () => {
+    state.status = 'closed';
+    render(<CardsPanel restaurantId="r1" />);
+    expect(screen.getByRole('button', { name: /Cerradas 1/ })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Activas 0/ }));
+    expect(screen.getByText('No hay tarjetas en este filtro.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Cerradas 1/ }));
+    expect(screen.getByRole('button', { name: /Ver detalle/ })).toBeVisible();
   });
   it('el detalle muestra premios en español con fechas', async () => {
     state.rewards = [

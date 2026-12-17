@@ -222,6 +222,7 @@ const schemas: Record<string, Schema> = {
     user_id: uuid,
     full_name: text(),
     email,
+    phone_masked: nullable({ type: 'string', maxLength: 32 }),
     status: membershipStatus,
     joined_at: date,
     card_id: nullable(uuid),

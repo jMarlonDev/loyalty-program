@@ -25,7 +25,8 @@ interface Customer {
   id: string;
   user_id: string;
   full_name: string;
-  email: string;
+  email: string | null;
+  phone_masked?: string | null;
   status: string;
   joined_at: string;
   card_id: string;
@@ -34,6 +35,11 @@ interface Customer {
   redeemed_rewards: number;
   purchases: number;
 }
+/** Los clientes solo tienen teléfono; el correo y el nombre quedan de respaldo. */
+function customerLabel(customer: Customer) {
+  return customer.phone_masked || customer.email || customer.full_name;
+}
+
 export function ResultsPanel({
   restaurantId,
   program,
@@ -122,10 +128,9 @@ export function ResultsPanel({
             <tbody>
               {customers.items.map((customer) => (
                 <tr key={customer.id}>
-                  <td>
-                    {customer.full_name}
-                    <span>{customer.email}</span>
-                  </td>
+                  <th scope="row" className="cell-strong">
+                    {customerLabel(customer)}
+                  </th>
                   <td>
                     {customer.balance} / {program.stamps_required}
                   </td>
@@ -135,7 +140,7 @@ export function ResultsPanel({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Ver a ${customer.full_name}`}
+                      aria-label={`Ver a ${customerLabel(customer)}`}
                       onClick={() => setSelected(customer)}
                     >
                       <Search size={18} />
@@ -159,16 +164,12 @@ export function ResultsPanel({
         onOpenChange={(open) => {
           if (!open) setSelected(null);
         }}
-        title={selected?.full_name ?? 'Cliente'}
+        title={selected ? customerLabel(selected) : 'Cliente'}
         description="Información del cliente dentro de este programa."
       >
         {selected && (
           <div className="stack">
             <dl className="customer-facts">
-              <div>
-                <dt>Correo</dt>
-                <dd>{selected.email}</dd>
-              </div>
               <div>
                 <dt>Estado</dt>
                 <dd>{statusLabel(selected.status)}</dd>
@@ -195,8 +196,8 @@ export function ResultsPanel({
               </div>
             </dl>
             <p className="field-hint">
-              Para registrar una compra o entregar un premio, abre «Registrar» y
-              pide al cliente el QR de su tarjeta.
+              Para sumar un sello o entregar un premio, abre «Escáner» y pide al
+              cliente el QR de su tarjeta.
             </p>
           </div>
         )}
