@@ -634,6 +634,94 @@ hr {
   gap: 20px;
 }
 
+/* ── Alta del primer negocio (sin panel lateral) ─────────── */
+.onboarding-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.onboarding-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--nav-h);
+  padding: 0 clamp(16px, 4vw, 40px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(20, 27, 69, 0.04);
+}
+.onboarding-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.onboarding-session > span {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.onboarding-session > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color 220ms var(--ui-ease),
+    color 200ms ease;
+}
+.onboarding-session > button:hover {
+  background: rgba(59, 79, 216, 0.08);
+  color: var(--ink);
+}
+.onboarding-content {
+  flex: 1;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  padding: clamp(28px, 6vh, 64px) clamp(16px, 4vw, 40px) clamp(36px, 8vh, 72px);
+}
+.onboarding-card {
+  width: 100%;
+  max-width: 620px;
+}
+.onboarding-card > * {
+  animation: ui-rise 460ms var(--ui-ease) backwards;
+}
+.onboarding-card > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.onboarding-card > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.onboarding-card > .page-title {
+  margin-top: 0;
+}
+.onboarding-card > .panel {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .onboarding-session > span {
+    display: none;
+  }
+  .onboarding-card > .page-title {
+    margin-bottom: 24px;
+  }
+}
+
 /* ── Escritorio ──────────────────────────────────────────── */
 @media (min-width: 901px) {
   /* Menú lateral a toda la altura, fijo al hacer scroll; la sesión, abajo. */
@@ -1753,8 +1841,209 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
   .public-page *,
   .auth-page *,
   .standalone *,
+  .onboarding-shell *,
   .dialog-content,
   .dialog-overlay {
     animation: none;
+  }
+}
+
+/* ── Diálogos: cerrar siempre arriba a la derecha ──
+   `.button` (arriba en este archivo) es position: relative y anulaba el
+   absolute de styles.css, así que la X caía al final del contenido. */
+.dialog-content > .dialog-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  z-index: 1;
+}
+.dialog-content > .dialog-title {
+  padding-right: 48px;
+}
+@media (max-width: 680px) {
+  .dialog-content > .dialog-close {
+    top: 18px;
+    right: 14px;
+  }
+}
+
+/* ── Tarjetas (admin y empleado): filtro, tabla y lista ── */
+.cards-filter {
+  max-width: 460px;
+  margin-bottom: 16px;
+}
+.cards-filter button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.cards-filter-count {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: rgba(20, 27, 69, 0.08);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.cards-filter button.selected .cards-filter-count {
+  background: var(--accent);
+  color: #fff;
+}
+.card-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.card-status .badge-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.card-status-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cards-table .data-table .cell-phone {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.cards-table .data-table .cell-num {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.cards-table .data-table thead th:nth-child(3),
+.cards-table .data-table thead th:nth-child(4) {
+  text-align: center;
+}
+.cards-table .data-table .cell-date {
+  white-space: nowrap;
+}
+.cards-table .data-table .cell-date > span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.cards-table .data-table .cell-action {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+.cards-table .data-table .cell-action .button {
+  min-height: 38px;
+  padding: 6px 14px;
+  gap: 4px;
+}
+.cards-table .data-table tr.row-closed > :is(th, td):not(:last-child) {
+  opacity: 0.62;
+}
+.cards-list .card-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.cards-list .card-row .entity-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cards-list .card-row .entity-main > * {
+  margin: 0;
+}
+.cards-list .card-row .card-status {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+.cards-list .card-row.row-closed .entity-icon {
+  opacity: 0.5;
+}
+.card-row-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+/* ── Escáner: «Escribe el código» bien repartido ──
+   Móvil: plegado bajo el escáner. PC: columna derecha, bajo el resultado. */
+.ops-shell > .ops-manual {
+  margin: 14px 0 0;
+}
+.ops-manual .scan-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: end;
+  margin-top: 12px;
+}
+.ops-manual .scan-form .scan-symbol {
+  display: none;
+}
+.ops-manual .scan-form .field {
+  min-width: 0;
+}
+.ops-manual .scan-form > .button {
+  width: 100%;
+  min-height: 48px;
+}
+.ops-manual .scan-form > .scan-form-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (min-width: 560px) and (max-width: 900px) {
+  .ops-manual .scan-form {
+    grid-template-columns: minmax(0, 2fr) minmax(140px, 1fr) auto;
+  }
+  .ops-manual .scan-form > .button {
+    width: auto;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 901px) {
+  .ops-shell,
+  .ops-shell:has(.qr-scanner) {
+    grid-template-areas:
+      "title title"
+      "main result"
+      "main manual";
+    grid-template-rows: auto auto 1fr;
+    row-gap: 20px;
+  }
+  .ops-shell > .page-title {
+    margin-bottom: 4px;
+  }
+  .ops-shell > .ops-manual {
+    grid-area: manual;
+    margin: 0;
+    align-self: start;
+  }
+  .ops-shell > .ops-result {
+    position: static;
+  }
+  /* Columna derecha: código (campo completo) y abajo tipo + botón. */
+  .ops-manual .scan-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 14px;
+  }
+  .ops-manual .scan-form > .field:has([data-manual-code]) {
+    grid-column: 1 / -1;
+  }
+  .ops-manual .scan-form > .button {
+    width: auto;
+    min-height: 48px;
+    white-space: nowrap;
   }
 }

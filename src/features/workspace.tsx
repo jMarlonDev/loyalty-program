@@ -128,6 +128,39 @@ export function WorkspacePage() {
   // Los clientes solo usan su teléfono (NEXT-006): una cuenta de personal sin
   // restaurante es un dueño que aún no crea su negocio.
   const needsBusiness = !restaurants.error && !restaurant;
+  // Sin negocio no hay panel que mostrar: el sidebar vacío confunde. Solo se
+  // pide el alta, centrada; al crearlo aparece el espacio de trabajo completo.
+  if (needsBusiness)
+    return (
+      <div className="onboarding-shell">
+        <header className="onboarding-topbar">
+          <Brand />
+          <div className="onboarding-session">
+            <span className="field-hint break-all">{auth.user.email}</span>
+            <button type="button" onClick={() => void logout()}>
+              <LogOut size={18} />
+              Cerrar sesión
+            </button>
+          </div>
+        </header>
+        <main id="main-content" className="onboarding-content">
+          <div className="onboarding-card">
+            <PageTitle
+              title="Aquí empiezan las buenas visitas"
+              description="Crea tu restaurante y dale forma a tu programa."
+            />
+            <ErrorNotice error={logoutError} />
+            <RestaurantForm
+              onCreated={(result) => {
+                setSelected(result.id);
+                setCreating(false);
+                setTab('programs');
+              }}
+            />
+          </div>
+        </main>
+      </div>
+    );
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -212,7 +245,7 @@ export function WorkspacePage() {
           />
           {restaurants.isLoading ? (
             <Loading />
-          ) : showCreation || needsBusiness ? (
+          ) : showCreation ? (
             <>
               <PageTitle
                 title="Aquí empiezan las buenas visitas"

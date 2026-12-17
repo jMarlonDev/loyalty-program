@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { AppError } from '../application/errors.js';
+import { maskPhoneGrouped } from '../application/next.js';
 import type {
   EnrollmentResult,
   ProgramPage,
@@ -405,7 +406,7 @@ export class PgProgramRepository implements ProgramRepository {
       await this.program(client, restaurant, program);
       const rows = (
         await client.query(
-          `SELECT m.id,m.user_id,u.full_name,u.email,m.status,m.joined_at,c.id AS card_id,
+          `SELECT m.id,m.user_id,u.full_name,u.email,u.phone,m.status,m.joined_at,c.id AS card_id,
         COALESCE((SELECT sum(stamp_delta) FROM loyalty_ledger_entries WHERE membership_id=m.id),0)::int AS balance,
         (SELECT count(*)::int FROM purchases WHERE membership_id=m.id AND reversed_at IS NULL) AS purchases,
         (SELECT count(*)::int FROM rewards WHERE membership_id=m.id AND status='available') AS available_rewards,
@@ -414,7 +415,11 @@ export class PgProgramRepository implements ProgramRepository {
         WHERE m.program_id=$1 AND ($2::uuid IS NULL OR m.id>$2) ORDER BY m.id LIMIT $3`,
           [program, page.cursor, page.limit + 1],
         )
-      ).rows;
+      ).rows.map(({ phone, ...row }) => ({
+        ...row,
+        // Los clientes solo tienen teléfono: se muestra enmascarado.
+        phone_masked: phone ? maskPhoneGrouped(phone) : null,
+      }));
       return pageResult(rows, page);
     });
   }

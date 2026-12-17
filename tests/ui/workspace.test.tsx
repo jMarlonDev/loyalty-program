@@ -116,6 +116,23 @@ describe('permisos de presentación', () => {
       screen.queryByRole('navigation', { name: 'Gestión del restaurante' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Tu restaurante')).not.toBeInTheDocument();
+    // Sin negocio no hay sidebar vacío: solo el alta centrada.
+    expect(document.querySelector('.sidebar')).toBeNull();
+    expect(document.querySelector('.app-shell')).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Crear restaurante' })
+        .closest('.onboarding-card'),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+  });
+  it('ROLE-001 con negocio creado aparece el sidebar y su navegación', () => {
+    state.role = 'admin';
+    render(<WorkspacePage />);
+    expect(document.querySelector('.sidebar')).not.toBeNull();
+    expect(
+      screen.getByRole('navigation', { name: 'Gestión del restaurante' }),
+    ).toBeVisible();
   });
   it('ROLE-001 alta de negocio explícita permite crear el primer restaurante', () => {
     state.restaurants = false;
