@@ -1021,21 +1021,32 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
 .customer-rewards > .empty h2 {
   font-size: 1.125rem;
 }
-/* Pie de la tarjeta del programa: estado y acciones ordenados. */
+/* Pie de la tarjeta del programa: estado centrado y acciones juntas en una fila. */
 .program-tile-bottom {
-  flex-wrap: wrap;
-  padding: 14px 16px 16px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 14px 12px 16px;
+  text-align: center;
 }
 .program-tile-bottom .button-row {
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
 }
 .program-tile-bottom .button-row > .button {
+  flex: 0 1 auto;
   width: auto;
   min-height: 38px;
-  padding: 8px 12px;
+  padding: 8px 10px;
+  gap: 6px;
+  font-size: 0.75rem;
+  white-space: nowrap;
   background: rgba(27, 37, 89, 0.06);
 }
 .program-tile-bottom .button-row > .button:hover:not(:disabled) {
@@ -1043,18 +1054,10 @@ section[aria-label="Salir del programa"] > .button-ghost:only-child {
 }
 @media (max-width: 680px) {
   .program-tile-bottom {
-    gap: 12px;
-  }
-  .program-tile-bottom .button-row {
-    width: 100%;
-    flex-wrap: nowrap;
+    gap: 10px;
   }
   .program-tile-bottom .button-row > .button {
-    flex: 1 1 auto;
-    padding: 8px 10px;
-    gap: 6px;
-    font-size: 0.75rem;
-    white-space: nowrap;
+    padding: 8px 9px;
   }
 }
 .token-details summary {
